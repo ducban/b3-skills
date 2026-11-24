@@ -49,13 +49,28 @@ know, and what went wrong on the way.
 ## What it shows
 
 ```
-  arch     Opus 5 ▮▮▯▯▯ (M)    main ✓   ⌂ 0.1.2
- ct ▰▰▰▰▱ 66%   5h ▰▱▱▱▱ 9% ↻2h14m   7d ▰▰▱▱▱ 39% ↻3d15h   fable ▰▰▱▱▱ 26%
+arch · Opus 5 ▮▮▯▯▯ (M) · main ✓ · ⌂ 0.1.2
+ct ▰▰▰▰▱ 66% · 5h ▰▱▱▱▱ 9% ↻2h14m · 7d ▰▰▱▱▱ 39% ↻3d15h · fable ▰▰▱▱▱ 26%
 ```
 
 Up to four lines, and what sits on which is set in `/sl settings`. The default
 is identity on line one and budget on line two. Nothing is drawn under the
 prompt: the engine keeps its own hint line.
+
+Each cell is a word and a figure, with ` · ` between cells. The word (`ct`,
+`5h`, the model's name) is muted and the colour sits on the figure, so the one
+that has turned amber stands out from the rest. Up to 0.5.x the cells were
+powerline blocks on coloured backgrounds. The arrows suggested an order between
+readings that don't have one, and on a phone the blocks broke apart (see the
+next section).
+
+`ct` turns amber at 200k tokens and red at 400k, whatever the window. 20% means
+200k on a 1M window and 40k on a 200k one, and it's the token count that wears
+a model down. `ct warn (w)` in `/sl settings` picks 100k, 200k, 300k or off,
+with red at twice the number. The 60/85% rule the quotas use still applies, so
+on a small window the share can turn it first. Whichever of the two says more
+wins.
+
 Each bar is five segments of 20%, rounded **up**, so 19% shows one segment
 rather than none. A quota must never read lower than it is.
 
@@ -79,25 +94,40 @@ the box makes the question go away.
 
 ## Narrow terminals, and the theme
 
-A line the terminal has no room for is drawn without its bars:
+A line the terminal has no room for gives things up in a fixed order, and
+every figure survives all of it:
 
-```
- ct 14%   5h 8% ↻2h08m   7d 8% ↻5d20h   fable 1%
-```
+1. the quota and cache bars, which leaves the same figures in half the width:
 
-The same figures in half the width. It is decided line by line against the
-`bodyColumns` the surface hands the band, so one crowded line does not strip
-the others, and a line that fits keeps its bars. On a narrow line the `7d` cell
-keeps to its countdown, the shorter of its two faces.
+   ```
+   ct 14% · 5h 8% ↻2h08m · 7d 8% ↻5d20h · fable 1%
+   ```
+
+2. the effort bar, so the model cell keeps only `(M)`. A folder name past 12
+   characters is cut with `…`.
+3. the reset on the week and on a per-model week.
+4. the reset on `5h`. That's the countdown a person actually waits on, so it
+   goes last.
+5. then the line wraps at a ` · `, moving whole cells to a new row.
+
+It is decided line by line against the `bodyColumns` the surface hands the
+band, which already leaves out the engine's `[-]`, so one crowded line does not
+strip the others. A narrow line's `7d` cell keeps to its countdown, the shorter
+of its two faces, and `/sl debug` prints every reset whatever the band dropped.
+
+On 24/11/2026 the band on a phone, about 50 columns wide, came out in pieces.
+The only fallback then was dropping the bars, and the line was still too wide
+after it. The engine squeezed each powerline block until its text wrapped
+inside it, so `(M)`, `✓` and `56%` each sat a row below their own cell. Now
+each cell is a box that does not shrink. The band works out the fit itself
+instead of leaving it to the engine.
 
 Two palettes: Tokyo Night Moon on a dark theme, which is what the old status
-line used, and Tokyo Night Day on a light one. The band paints its own
-backgrounds, so it was readable on a light theme before, a dark bar on a light
-page, but it looked pasted on. The theme is read from the `/config` row at
-start and again on the `config.set` that changes it, so switching redraws the
-band without a restart. The Moon background steps were a shade too close to the
-terminal's own background: on 2026-10-22 a reader could not make the cells out
-from the row behind them, so each is one notch up the palette now.
+line used, and Tokyo Night Day on a light one. Since 0.6.0 the band paints no
+background of its own. It sits on the terminal's background, so the palette
+only has to keep its text readable there. The theme is read from the `/config`
+row at start and again on the `config.set` that changes it, so switching
+redraws the band without a restart.
 
 The theme's name only answers when the theme paints its own background:
 
@@ -228,7 +258,7 @@ one, then the main loop's falling to a third and the gauge taking the breakdown.
 
 ## State
 
-Version 0.5.4, installed from the b3-skills marketplace at scope **user**, so
+Version 0.6.0, installed from the b3-skills marketplace at scope **user**, so
 it draws in every session on this box. One command, `/sl`, with ten verbs.
 Sixty-two tests pass under `claude plugin test`, `tsc -p .` is clean and
 `claude plugin validate` passes.
@@ -326,7 +356,7 @@ destroy is measured, and the report takes row one's place in the band:
  │ 1 keeps a copy first, for 7 days; /sl undo puts it back            │
  │ 1: run   2: refuse   Claude is waiting on your answer              │
  ╰────────────────────────────────────────────────────────────────────╯
- ct ▰▰▰▰▱ 66%   5h ▰▱▱▱▱ 9% ↻2h14m   7d ▰▰▱▱▱ 39% ↻3d15h
+ct ▰▰▰▰▱ 66% · 5h ▰▱▱▱▱ 9% ↻2h14m · 7d ▰▰▱▱▱ 39% ↻3d15h
 ```
 
 ![Five steps: the Bash call, the hold, the measuring, the report in the band, and Claude reading the answer](docs/figures/guard.svg)
@@ -451,8 +481,8 @@ and money, every row the same shape: the key, the name, where it is, and what
 it draws right now. A key moves its item on: line 1, 2, 3, 4, off, and round
 again. One key per item and no cursor to lose. Under the items, in the same
 shape, sit the switches: `reset (t)` for the resets after the `5h` and `7d`
-bars, `guard (a)` for the hold above, `cold gate (k)` for the ask below, and
-`effort (e)`. A boxed preview at the bottom shows the band as it will draw.
+bars, `guard (a)` for the hold above, `auto-run (u)`, `ct warn (w)` for the
+context thresholds, `cold gate (k)` for the ask below, and `effort (e)`. A boxed preview at the bottom shows the band as it will draw.
 Under seventy columns the last column goes, as the band's bars do.
 
 The layout is stored in `$.store`, so it is per machine and outlives the
@@ -511,7 +541,7 @@ The cell says `cache cold`. With the gate on, that costs a keystroke:
  again sends it as it is; /clear starts a fresh window if this is a new task.
  Esc empties the box; /sl restore brings the text back.
 
- ct ▰▰▰▱▱ 58%   cache cold · enter sends it   5h ▰▱▱▱▱ 9% ↻2h14m
+ct ▰▰▰▱▱ 58% · cache cold: enter sends it · 5h ▰▱▱▱▱ 9% ↻2h14m
  > fix the flaky test in band.test.ts                      ⏎  → sent
 ```
 
@@ -565,7 +595,7 @@ avoid, or `ccuc`, which is not on every machine.
 Two cells off by default, `s` and `n` in `/sl settings` turn them on:
 
 ```
- ct ▰▰▰▰▱ 66%   cache ▰▰▰▰▰ 1h00m   84 tok/s   turn 1.2k out 38s
+ct ▰▰▰▰▱ 66% · cache ▰▰▰▰▰ 1h00m · 84 tok/s · turn 1.2k out 38s
 ```
 
 `speed` is the main loop's last request in output tokens a second, timed from
@@ -582,7 +612,7 @@ written again here.
 ### agents
 
 ```
- ct ▰▰▰▰▱ 66%   cache ▰▰▰▰▰ 1h00m   2 agents running
+ct ▰▰▰▰▱ 66% · cache ▰▰▰▰▰ 1h00m · 2 agents running
 ```
 
 The `agents` cell is on line two by default and empty until a subagent runs;
@@ -779,8 +809,9 @@ Measured with `fc-list :charset=<cp>`, so it is checkable rather than folklore:
 | gauges | `■ □ █ ░ ▓` | `▰ ▱` (in use), `▮ ▯` (effort) |
 
 Two things fall out of that table. The powerline separator **is** in JetBrains
-Mono, so it draws at the right size; it was simply missing, as an empty string,
-for four commits. And both bar pairs in use are fallback glyphs: `██░░░` or
+Mono, so it drew at the right size; it was simply missing, as an empty string,
+for four commits. Since 0.6.0 the band uses `·` between cells instead, which is
+in JetBrains Mono too. And both bar pairs in use are fallback glyphs: `██░░░` or
 `■■□□□` would be the same-size swap, one line each, not taken because the
 current pair was asked for.
 

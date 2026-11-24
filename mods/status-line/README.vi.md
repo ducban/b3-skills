@@ -55,13 +55,29 @@ Phần còn lại của tài liệu là chi tiết từng ô: đọc từ đâu,
 ## Dải hiện gì
 
 ```
-  arch     Opus 5 ▮▮▯▯▯ (M)    main ✓   ⌂ 0.1.2
- ct ▰▰▰▰▱ 66%   5h ▰▱▱▱▱ 9% ↻2h14m   7d ▰▰▱▱▱ 39% ↻3d15h   fable ▰▰▱▱▱ 26%
+arch · Opus 5 ▮▮▯▯▯ (M) · main ✓ · ⌂ 0.1.2
+ct ▰▰▰▰▱ 66% · 5h ▰▱▱▱▱ 9% ↻2h14m · 7d ▰▰▱▱▱ 39% ↻3d15h · fable ▰▰▱▱▱ 26%
 ```
 
 Nhiều nhất bốn dòng. Ô nào nằm dòng nào thì vào `/sl settings` mà xếp. Mặc định
 dòng một là mình đang ở đâu, dùng model gì; dòng hai là ngân sách. Dưới ô gõ
-không vẽ gì hết, chỗ đó engine giữ cho dòng gợi ý của nó. Mỗi thanh có năm nấc,
+không vẽ gì hết, chỗ đó engine giữ cho dòng gợi ý của nó.
+
+Mỗi ô gồm một chữ và một con số, giữa hai ô là dấu ` · `. Chữ (`ct`, `5h`, tên
+model) có màu nhạt, còn màu thật nằm ở con số. Nhờ vậy ô nào chuyển sang vàng
+thì nổi hẳn lên giữa các ô kia. Tới bản 0.5.x, mỗi ô còn là một khối powerline
+có nền màu. Mũi tên giữa các khối làm người ta tưởng các con số có thứ tự trước
+sau, trong khi chúng đứng riêng. Trên điện thoại thì các khối vỡ ra từng mảnh
+(mục sau kể rõ).
+
+`ct` chuyển vàng ở 200k token và chuyển đỏ ở 400k, dù cửa sổ ngữ cảnh lớn hay
+nhỏ. Cùng là 20%, nhưng cửa sổ 1M thì đó là 200k token, còn cửa sổ 200k thì chỉ
+có 40k. Thứ làm model kém đi là số token chứ không phải phần trăm. Vào
+`/sl settings`, phím `ct warn (w)` chọn 100k, 200k, 300k hoặc tắt, và mức đỏ
+luôn gấp đôi mức vàng. Luật 60/85% của quota vẫn áp dụng. Với cửa sổ nhỏ, có khi
+luật phần trăm đổi màu trước; luật nào báo nặng hơn thì theo luật đó.
+
+Mỗi thanh có năm nấc,
 mỗi nấc 20%, và làm tròn **lên**: 19% vẫn hiện một nấc chứ không để trống. Hạn
 mức (quota) không bao giờ hiện thấp hơn thực tế.
 
@@ -84,23 +100,38 @@ hết chuyện.
 
 ## Terminal hẹp, và nền sáng
 
-Dòng nào không đủ chỗ thì bỏ thanh, chỉ giữ số:
+Dòng nào không đủ chỗ thì bỏ dần từng thứ theo một thứ tự cố định. Bỏ tới đâu
+thì số liệu vẫn còn đủ:
 
-```
- ct 14%   5h 8% ↻2h08m   7d 8% ↻5d20h   fable 1%
-```
+1. bỏ thanh quota và thanh cache. Số liệu vẫn y nguyên, chỉ tốn nửa bề ngang:
 
-Cùng số liệu, tốn nửa bề ngang. Mod quyết từng dòng, dựa vào `bodyColumns` mà
-bề mặt vẽ đưa cho dải. Một dòng chật không kéo dòng khác mất thanh theo. Trên
-dòng hẹp, ô `7d` chỉ giữ đếm ngược, vì đó là mặt ngắn hơn.
+   ```
+   ct 14% · 5h 8% ↻2h08m · 7d 8% ↻5d20h · fable 1%
+   ```
+
+2. bỏ thanh effort, ô model chỉ còn `(M)`. Tên thư mục dài quá 12 ký tự thì bị
+   cắt, thêm `…`.
+3. bỏ mốc reset của tuần và của tuần theo model.
+4. bỏ mốc reset của `5h`. Đây là đồng hồ người ta thật sự ngồi chờ, nên bỏ sau
+   cùng.
+5. tới đây mà vẫn chật thì dòng xuống hàng ở chỗ ` · `, đưa nguyên ô sang hàng mới.
+
+Mod quyết riêng cho từng dòng, dựa vào `bodyColumns` mà bề mặt vẽ đưa cho dải.
+Con số này đã trừ sẵn chỗ cho nút `[-]` của engine. Một dòng chật không kéo
+dòng khác bị cắt theo. Trên dòng hẹp, ô `7d` chỉ giữ đếm ngược, vì đó là mặt
+ngắn hơn. Dải bỏ mốc nào thì `/sl debug` vẫn in đủ.
+
+Ngày 24/11/2026, dải trên điện thoại, chừng 50 cột, bị vỡ vụn. Hồi đó cách thu
+gọn duy nhất là bỏ thanh, mà bỏ rồi dòng vẫn còn rộng. Engine liền bóp từng
+khối powerline tới mức chữ bên trong phải xuống hàng, nên `(M)`, `✓` và `56%`
+rơi xuống ngay dưới ô của mình. Nay mỗi ô là một hộp không co lại được, và dải
+tự tính cho vừa chứ không để engine bóp.
 
 Hai bảng màu. Nền tối dùng Tokyo Night Moon, đúng màu dòng trạng thái cũ. Nền
-sáng dùng Tokyo Night Day. Trước đây dải chỉ có một bảng, trên nền sáng vẫn đọc
-được nhưng trông như một thanh đen dán lên trang trắng. Mod đọc màu nền từ
-`/config` lúc khởi động, và đọc lại ở `config.set` khi bạn đổi, nên đổi giao diện
-là dải đổi theo ngay, không cần mở phiên mới. Có một chỉnh nhỏ: các nấc nền của
-Moon từng sát màu nền terminal quá, ngày 22/10/2026 có người không phân biệt nổi
-ô với hàng phía sau, nên nay mỗi nấc lên một bậc trong bảng màu.
+sáng dùng Tokyo Night Day. Từ 0.6.0, dải không tự tô nền nữa mà nằm thẳng trên
+nền của terminal, nên bảng màu chỉ cần giữ cho chữ đọc rõ trên nền đó. Mod đọc
+màu nền từ `/config` lúc khởi động, và đọc lại ở `config.set` khi bạn đổi, nên
+đổi giao diện là dải đổi theo ngay, không cần mở phiên mới.
 
 Tên theme chỉ trả lời được khi chính theme đó tô nền:
 
@@ -226,7 +257,7 @@ phần ba và đồng hồ lấy breakdown.
 
 ## Trạng thái
 
-Bản 0.5.4, cài từ marketplace b3-skills ở scope **user**, nên phiên
+Bản 0.6.0, cài từ marketplace b3-skills ở scope **user**, nên phiên
 nào trên máy cũng có. Một lệnh `/sl` với mười verb. 62 test qua
 `claude plugin test`, `tsc -p .` sạch, `claude plugin validate` qua.
 
@@ -321,7 +352,7 @@ rồi bản báo cáo chiếm dòng một của dải:
  │ 1 keeps a copy first, for 7 days; /sl undo puts it back            │
  │ 1: run   2: refuse   Claude is waiting on your answer              │
  ╰────────────────────────────────────────────────────────────────────╯
- ct ▰▰▰▰▱ 66%   5h ▰▱▱▱▱ 9% ↻2h14m   7d ▰▰▱▱▱ 39% ↻3d15h
+ct ▰▰▰▰▱ 66% · 5h ▰▱▱▱▱ 9% ↻2h14m · 7d ▰▰▱▱▱ 39% ↻3d15h
 ```
 
 ![Năm bước: Claude gọi Bash, mod giữ lệnh, đo, báo cáo trong dải, Claude đọc câu trả lời](docs/figures/vi/guard.svg)
@@ -443,8 +474,9 @@ bấm từ chối rồi đọc lời từ chối. Test hai cho `ls` qua nguyên 
 and money. Hàng nào cũng cùng dạng: phím, tên, đang ở đâu, lúc này vẽ gì. Bấm
 phím là ô dời tiếp: dòng 1, 2, 3, 4, tắt, rồi quay vòng. Mỗi ô một phím, không
 có con trỏ để lạc. Dưới các ô là các công tắc, cùng dạng: `reset (t)` cho mốc
-reset sau thanh `5h` và `7d`, `guard (a)` cho phần giữ nói ở trên, `cold gate (k)`
-cho câu hỏi nói ở dưới, và `effort (e)`. Cuối khung có bản xem trước, cho thấy
+reset sau thanh `5h` và `7d`, `guard (a)` cho phần giữ nói ở trên, `auto-run (u)`,
+`ct warn (w)` cho ngưỡng màu của ngữ cảnh, `cold gate (k)` cho câu hỏi nói ở
+dưới, và `effort (e)`. Cuối khung có bản xem trước, cho thấy
 dải sẽ vẽ ra sao. Dưới bảy mươi cột thì cột cuối biến mất, giống như thanh của
 dải.
 
@@ -500,7 +532,7 @@ qua chính là yêu cầu làm ấm cache trở lại.*
  again sends it as it is; /clear starts a fresh window if this is a new task.
  Esc empties the box; /sl restore brings the text back.
 
- ct ▰▰▰▱▱ 58%   cache cold · enter sends it   5h ▰▱▱▱▱ 9% ↻2h14m
+ct ▰▰▰▱▱ 58% · cache cold: enter sends it · 5h ▰▱▱▱▱ 9% ↻2h14m
  > fix the flaky test in band.test.ts                      ⏎  → sent
 ```
 
@@ -552,7 +584,7 @@ không phải máy nào cũng có.
 Hai ô này mặc định tắt, bật bằng `s` và `n` trong `/sl settings`:
 
 ```
- ct ▰▰▰▰▱ 66%   cache ▰▰▰▰▰ 1h00m   84 tok/s   turn 1.2k out 38s
+ct ▰▰▰▰▱ 66% · cache ▰▰▰▰▰ 1h00m · 84 tok/s · turn 1.2k out 38s
 ```
 
 `speed` là tốc độ của yêu cầu gần nhất trong vòng chính, tính bằng token đầu ra
@@ -569,7 +601,7 @@ viết lại ở đây.
 ### agents
 
 ```
- ct ▰▰▰▰▱ 66%   cache ▰▰▰▰▰ 1h00m   2 agents running
+ct ▰▰▰▰▱ 66% · cache ▰▰▰▰▰ 1h00m · 2 agents running
 ```
 
 Ô `agents` mặc định ở dòng hai, trống cho tới khi có tác tử con (subagent) chạy.
@@ -759,8 +791,9 @@ không có thì font dự phòng mà fontconfig tìm tới sẽ vẽ, theo số 
 | biểu tượng | `⌂ ✓ ● ⇡ ▲ ▼ ·` và ``  (E0B0) | ``  ``  `` (Nerd Font PUA) |
 | đồng hồ | `■ □ █ ░ ▓` | `▰ ▱` (đang dùng), `▮ ▯` (effort) |
 
-Rút ra hai điều. Dấu ngăn powerline **có** trong JetBrains Mono, nên vẽ đúng cỡ;
-nó chỉ bị thiếu, thành chuỗi rỗng, suốt bốn commit. Và cả hai cặp thanh đang
+Rút ra hai điều. Dấu ngăn powerline **có** trong JetBrains Mono, nên từng vẽ
+đúng cỡ; nó chỉ bị thiếu, thành chuỗi rỗng, suốt bốn commit. Từ 0.6.0 dải dùng
+dấu `·` giữa các ô, ký tự này JetBrains Mono cũng có. Và cả hai cặp thanh đang
 dùng đều là ký tự dự phòng: `██░░░` hay `■■□□□` là cặp thay cùng cỡ, mỗi cặp một
 dòng, nhưng không đổi vì cặp hiện tại là thứ được yêu cầu.
 

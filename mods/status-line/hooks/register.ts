@@ -32,7 +32,6 @@ type Palette = {
   amber: string
   red: string
   muted: string
-  bg: readonly string[]
 }
 const MOON: Palette = {
   blue: '#82aaff',
@@ -43,7 +42,6 @@ const MOON: Palette = {
   amber: '#ffc777',
   red: '#ff757f',
   muted: '#636da6',
-  bg: ['#3b4261', '#2f334d', '#444a73', '#545c7e'],
 }
 const DAY: Palette = {
   blue: '#2e7de9',
@@ -54,7 +52,6 @@ const DAY: Palette = {
   amber: '#8c6c3e',
   red: '#f52a65',
   muted: '#848cb5',
-  bg: ['#c4c8da', '#d0d5e3', '#b6bfe2', '#a8aecb'],
 }
 
 // Module-level and reassigned, not read through an object, so the drawing code
@@ -67,8 +64,6 @@ let FG = MOON.fg
 let AMBER = MOON.amber
 let RED = MOON.red
 let MUTED = MOON.muted
-let BG = MOON.bg
-const bg = (i: number) => BG[i % BG.length] as string
 
 type Scheme = 'dark' | 'light'
 let scheme: Scheme = 'dark'
@@ -86,7 +81,6 @@ function applyScheme(s: Scheme) {
   AMBER = p.amber
   RED = p.red
   MUTED = p.muted
-  BG = p.bg
 }
 
 // What the theme row settles on its own. `dark`, `light` and their
@@ -184,7 +178,7 @@ async function refreshTheme($: EngineInterface) {
 // carry is drawn by whichever fallback font fontconfig reaches, at that font's
 // metrics -- which is why some of these sit a shade smaller than the row.
 //
-//   in JetBrains Mono    E0B0 2302 2713 25CF 21E1 25B2 25BC 00B7 25A0 25A1 2588 2591 2593
+//   in JetBrains Mono    2302 2713 25CF 21E1 25B2 25BC 00B7 25A0 25A1 2588 2591 2593
 //   from a fallback      F07B F1B2 E725 (Nerd Font) and 25B0 25B1 25AE 25AF 21BB
 const ICON = {
   folder: '\u{F07B}', // nf-fa-folder
@@ -194,7 +188,6 @@ const ICON = {
   dirty: '\u{25CF}', // uncommitted changes
   ahead: '\u{21E1}', // ahead of upstream
   clean: '\u{2713}', // nothing to commit
-  sep: '\u{E0B0}', // the powerline separator between two cells
   dot: '\u{00B7}',
   reset: '\u{21BB}', // before the countdown to a window's reset
   warn: '\u{26A0}', // before a held command
@@ -217,6 +210,25 @@ const bar = (percent: number) => {
 // Colour follows the reading, not the segment: green until it is worth a look,
 // red once it is nearly gone.
 const barColor = (percent: number) => (percent >= 85 ? RED : percent >= 60 ? AMBER : GREEN)
+
+// Context reads by tokens, not by share of the window: 20% is 200k on a 1M
+// window and 40k on a 200k one, and what wears a model down is the count. Amber
+// from `ctWarn`, red from twice that, picked in /sl settings; `off` leaves only
+// the share. Whichever of the two rules says more wins, so a small window still
+// turns at 60/85% (Ban, 24/11/2026).
+const CT_WARN_CHOICES = [100_000, 200_000, 300_000, null] as const
+type CtWarn = (typeof CT_WARN_CHOICES)[number]
+let ctWarn: CtWarn = 200_000
+const ctWarnName = (w: CtWarn) => (w === null ? 'off' : `${w / 1000}k/${(w * 2) / 1000}k`)
+const ctColor = (percent: number) => {
+  const byShare = barColor(percent)
+  if (ctWarn === null || contextWindow === null) return byShare
+  const used = (percent / 100) * contextWindow
+  const byTokens = used >= ctWarn * 2 ? RED : used >= ctWarn ? AMBER : GREEN
+  const rank = (c: string) => (c === RED ? 2 : c === AMBER ? 1 : 0)
+
+  return rank(byTokens) >= rank(byShare) ? byTokens : byShare
+}
 
 // Effort uses a different glyph family from the quota bars on purpose. One is
 // the level you chose, the other is how much you have spent.
@@ -1730,6 +1742,12 @@ async function cycleAutoRun($: EngineInterface) {
   $.ui.invalidate('ui.render')
 }
 
+async function cycleCtWarn($: EngineInterface) {
+  ctWarn = CT_WARN_CHOICES[(CT_WARN_CHOICES.indexOf(ctWarn) + 1) % CT_WARN_CHOICES.length] ?? null
+  await $.store.set('ctWarn', ctWarnName(ctWarn))
+  $.ui.invalidate('ui.render')
+}
+
 async function toggleColdGate($: EngineInterface) {
   coldGateOn = !coldGateOn
   await $.store.set('coldGate', coldGateOn)
@@ -1775,11 +1793,21 @@ async function restoreDropped($: EngineInterface) {
 // `tail` is a second run of text in the same cell, in its own colour: the reset
 // after a bar, which must not borrow the bar's colour or it reads as part of the
 // quota.
-type Part = { fg: string; text: string; tail?: { fg: string; text: string } }
-const plain = (p: Part) => (p.tail ? `${p.text} ${p.tail.text}` : p.text)
-// `compact` drops the bars: `5h 8%` for `5h ▰▱▱▱▱ 8%`, the same figures in half
-// the width, for a line the surface has no room for.
-type Ctx = { folder: string; model: string; windows: Window[]; now: number; compact?: boolean }
+// `label` is the word in front, `ct` or `5h`: drawn muted, so the colour sits
+// on the figure and a figure that turns amber stands out from its neighbours.
+type Part = { fg: string; text: string; label?: string; tail?: { fg: string; text: string } }
+const plain = (p: Part) => `${p.label ? `${p.label} ` : ''}${p.text}${p.tail ? ` ${p.tail.text}` : ''}`
+// How hard a line has been squeezed to fit, from 0 (as wide as it likes) to
+// FIT_LEVELS. Each step keeps every figure and drops only what the next one
+// can live without:
+//   1  the quota and cache bars: `5h 8%` for `5h ▰▱▱▱▱ 8%`
+//   2  the effort bar, leaving `(M)`; a folder name past 12 characters is cut
+//   3  the reset on the week and on a per-model week
+//   4  the reset on the five hours, the one a person waits on, so it goes last
+// Past 4 the line wraps between cells. `/sl debug` still prints every reset.
+const FIT_LEVELS = 4
+type Ctx = { folder: string; model: string; windows: Window[]; now: number; level?: number }
+const levelOf = (ctx: Ctx) => ctx.level ?? 0
 
 // The two windows you wait out carry their reset after the percent, in the
 // bar's colour. The five-hour one counts down, `↻2h14m`: you will still be here
@@ -1798,9 +1826,11 @@ const WINDOW_MS: Partial<Record<ItemKey, number>> = {
 }
 const resetColor = (left: number, window: number) =>
   left <= window * 0.2 ? CYAN : left <= window * 0.6 ? BLUE : FG
-const resetFor = (w: Window, now: number, compact = false): Part['tail'] => {
+const resetFor = (w: Window, now: number, level = 0): Part['tail'] => {
   if (!showReset || typeof w.resetsAt !== 'number') return undefined
   const item = itemForWindow(w)
+  if (level >= 4 || (level >= 3 && item !== 'five_hour')) return undefined
+  const compact = level >= 1
   const window = WINDOW_MS[item]
   if (window === undefined) return undefined
   const fg = resetColor(w.resetsAt - now, window)
@@ -1814,7 +1844,11 @@ const resetFor = (w: Window, now: number, compact = false): Part['tail'] => {
 }
 
 function partsFor(key: ItemKey, ctx: Ctx): Part[] {
-  if (key === 'dir') return [{ fg: BLUE, text: `${ICON.folder}  ${ctx.folder}` }]
+  if (key === 'dir') {
+    const folder = levelOf(ctx) >= 2 && [...ctx.folder].length > 12 ? `${[...ctx.folder].slice(0, 11).join('')}\u{2026}` : ctx.folder
+
+    return [{ fg: BLUE, text: `${ICON.folder}  ${folder}` }]
+  }
 
   if (key === 'model') {
     // Draw the override when there is one, so the row shows what will be sent
@@ -1825,7 +1859,11 @@ function partsFor(key: ItemKey, ctx: Ctx): Part[] {
     return [
       {
         fg: PINK,
-        text: eff ? `${ICON.model}  ${name} ${eff.bar} (${eff.letter})` : `${ICON.model}  ${name}`,
+        text: !eff
+          ? `${ICON.model}  ${name}`
+          : levelOf(ctx) >= 2
+            ? `${ICON.model}  ${name} (${eff.letter})`
+            : `${ICON.model}  ${name} ${eff.bar} (${eff.letter})`,
       },
     ]
   }
@@ -1852,8 +1890,9 @@ function partsFor(key: ItemKey, ctx: Ctx): Part[] {
 
     return [
       {
-        fg: barColor(contextPercent),
-        text: ctx.compact ? `ct ${contextPercent}%` : `ct ${bar(contextPercent)} ${contextPercent}%`,
+        fg: ctColor(contextPercent),
+        label: 'ct',
+        text: levelOf(ctx) >= 1 ? `${contextPercent}%` : `${bar(contextPercent)} ${contextPercent}%`,
       },
     ]
   }
@@ -1861,13 +1900,13 @@ function partsFor(key: ItemKey, ctx: Ctx): Part[] {
   if (key === 'input') {
     if (tokens.input === 0) return []
 
-    return [{ fg: FG, text: `i ${tk(tokens.input)}` }]
+    return [{ fg: FG, label: 'i', text: tk(tokens.input) }]
   }
 
   if (key === 'output') {
     if (tokens.output === 0) return []
 
-    return [{ fg: FG, text: `o ${tk(tokens.output)}` }]
+    return [{ fg: FG, label: 'o', text: tk(tokens.output) }]
   }
 
   if (key === 'cache') {
@@ -1878,7 +1917,7 @@ function partsFor(key: ItemKey, ctx: Ctx): Part[] {
       const left = expiresAt - ctx.now
       if (left <= 0) {
         // While the gate has asked, the cell says what answers it.
-        parts.push({ fg: RED, text: coldAskedAt !== null && !ctx.compact ? `cache cold ${ICON.dot} enter sends it` : 'cache cold' })
+        parts.push({ fg: RED, label: 'cache', text: coldAskedAt !== null && levelOf(ctx) < 1 ? 'cold: enter sends it' : 'cold' })
       } else {
         // The bar drains: five segments of the hour left, rounded up like the
         // quotas, so a minute left still shows one.
@@ -1886,7 +1925,8 @@ function partsFor(key: ItemKey, ctx: Ctx): Part[] {
         const time = countdown(expiresAt, ctx.now)
         parts.push({
           fg,
-          text: ctx.compact ? `cache ${time}` : `cache ${bar((left / CACHE_TTL_MS) * 100)} ${time}`,
+          label: 'cache',
+          text: levelOf(ctx) >= 1 ? time : `${bar((left / CACHE_TTL_MS) * 100)} ${time}`,
         })
       }
     }
@@ -1894,7 +1934,7 @@ function partsFor(key: ItemKey, ctx: Ctx): Part[] {
     // The hit rate stays silent while it is healthy. A permanent cell for a
     // number that reads 99% is spent width, and the drop is the only moment it
     // says anything.
-    if (hit !== null && hit < CACHE_ALERT_BELOW) parts.push({ fg: RED, text: `ch ${hit}%` })
+    if (hit !== null && hit < CACHE_ALERT_BELOW) parts.push({ fg: RED, label: 'ch', text: `${hit}%` })
 
     return parts
   }
@@ -1909,14 +1949,14 @@ function partsFor(key: ItemKey, ctx: Ctx): Part[] {
     if (lastTurn === null) return []
     const out = lastTurn.output === null ? '' : `${tk(lastTurn.output)} out `
 
-    return [{ fg: FG, text: `turn ${out}${elapsed(lastTurn.ms)}` }]
+    return [{ fg: FG, label: 'turn', text: `${out}${elapsed(lastTurn.ms)}` }]
   }
 
   if (key === 'agents') {
     const n = agentsRunning()
     if (n === 0) return []
 
-    return [{ fg: FG, text: ctx.compact ? `ag ${n}` : `${n} agent${n === 1 ? '' : 's'} running` }]
+    return [levelOf(ctx) >= 1 ? { fg: FG, label: 'ag', text: `${n}` } : { fg: FG, text: `${n} agent${n === 1 ? '' : 's'} running` }]
   }
 
   // Everything left is a rate-limit window, and there may be several of a kind.
@@ -1924,10 +1964,9 @@ function partsFor(key: ItemKey, ctx: Ctx): Part[] {
     .filter(w => itemForWindow(w) === key)
     .map(w => ({
       fg: barColor(w.percentUsed),
-      text: ctx.compact
-        ? `${labelForWindow(w)} ${Math.round(w.percentUsed)}%`
-        : `${labelForWindow(w)} ${bar(w.percentUsed)} ${Math.round(w.percentUsed)}%`,
-      tail: resetFor(w, ctx.now, ctx.compact),
+      label: labelForWindow(w),
+      text: levelOf(ctx) >= 1 ? `${Math.round(w.percentUsed)}%` : `${bar(w.percentUsed)} ${Math.round(w.percentUsed)}%`,
+      tail: resetFor(w, ctx.now, levelOf(ctx)),
     }))
 }
 
@@ -1936,13 +1975,18 @@ function partsFor(key: ItemKey, ctx: Ctx): Part[] {
 // kind of green-because-it-was-attempted reading this repo keeps finding. A line
 // with nothing on it is dropped rather than left as a gap.
 //
-// `columns` is what the surface gives the band (`bodyColumns`). A line wider
-// than that is built again without its bars -- `ct 14%  5h 8% ↻2h08m  7d 8% ↻5d20h`
-// -- and a line that fits keeps them. Line by line, so one crowded line does not
-// strip the others. The width counted is the width drawn: a space either side of
-// the text, the tail with its own space, and the separator.
-const cellWidth = (p: Part) => [...p.text].length + 2 + (p.tail ? [...p.tail.text].length + 1 : 0) + 1
-const lineWidth = (line: Part[]) => line.reduce((n, p) => n + cellWidth(p), 0)
+// `columns` is what the surface gives the band (`bodyColumns`, the `[-]`
+// already taken off). A line wider than that is built again one fit level
+// down (see FIT_LEVELS), line by line, so one crowded line does not strip the
+// others. Past the last level the line wraps between cells, never inside one:
+// on a phone at 50 columns the engine squeezed a powerline row and `(M)`, `✓`
+// and `56%` each fell under their own cell (24/11/2026). The width counted is
+// the width drawn: the label and its space, the figure, the tail and its
+// space, and ` · ` between two cells.
+const SEP_WIDTH = 3
+const cellWidth = (p: Part) =>
+  (p.label ? [...p.label].length + 1 : 0) + [...p.text].length + (p.tail ? [...p.tail.text].length + 1 : 0)
+const lineWidth = (line: Part[]) => line.reduce((n, p) => n + cellWidth(p), 0) + SEP_WIDTH * Math.max(0, line.length - 1)
 const lineFor = (n: number, ctx: Ctx): Part[] =>
   ITEMS.filter(item => layout[item.key] === n).flatMap(item => partsFor(item.key, ctx))
 
@@ -1953,15 +1997,33 @@ const ctxOf = (cwd: string, model: string, now: number): Ctx => ({
   now,
 })
 
-function buildLines(ctx: Ctx, columns = Infinity): Part[][] {
-  const lines: Part[][] = []
+// One drawn row: `line` is the layout line it belongs to, so a line that
+// wrapped onto two rows still goes as one when the guard takes line one's place.
+type Row = { line: number; parts: Part[] }
+
+function buildLines(ctx: Ctx, columns = Infinity): Row[] {
+  const rows: Row[] = []
   for (let n = 1; n <= MAX_LINES; n += 1) {
-    let line = lineFor(n, ctx)
-    if (lineWidth(line) > columns) line = lineFor(n, { ...ctx, compact: true })
-    if (line.length > 0) lines.push(line)
+    let level = 0
+    let parts = lineFor(n, { ...ctx, level })
+    while (lineWidth(parts) > columns && level < FIT_LEVELS) {
+      level += 1
+      parts = lineFor(n, { ...ctx, level })
+    }
+    if (parts.length === 0) continue
+    // Still too wide: whole cells move to the next row.
+    let cur: Part[] = []
+    for (const p of parts) {
+      if (cur.length > 0 && lineWidth([...cur, p]) > columns) {
+        rows.push({ line: n, parts: cur })
+        cur = []
+      }
+      cur.push(p)
+    }
+    rows.push({ line: n, parts: cur })
   }
 
-  return lines
+  return rows
 }
 
 // For /sl debug: where a window's reset comes from, or why there is none.
@@ -2035,7 +2097,7 @@ async function debugText($: EngineInterface) {
       `  5h resets: ${resetDebug(shownWindows(now), now, 'five_hour')}`,
       `  7d resets: ${resetDebug(shownWindows(now), now, 'seven_day')}`,
       `context: ${JSON.stringify(usage.context)}`,
-      `  band ct: ${contextPercent === null ? 'none' : `${contextPercent}%`} window=${contextWindow ?? 'none'} from=${contextSource}${age}`,
+      `  band ct: ${contextPercent === null ? 'none' : `${contextPercent}%`} window=${contextWindow ?? 'none'} warn=${ctWarnName(ctWarn)} from=${contextSource}${age}`,
       `  breakdown (what /context shows): ${estimate === null ? 'none' : `${estimate}%`}`,
       `model: ${model}`,
       `effort (from turn.step): ${effort ?? 'not seen yet'}`,
@@ -2148,6 +2210,8 @@ export const register: Register = on => {
     const auto = await $.store.get('guardAutoRun')
     autoRunSec = AUTO_RUN_CHOICES.find(a => autoRunName(a) === auto) ?? (auto === 'off' ? null : 5)
     coldGateOn = (await $.store.get('coldGate')) === true
+    const warn = await $.store.get('ctWarn')
+    ctWarn = CT_WARN_CHOICES.find(w => ctWarnName(w) === warn) ?? (warn === 'off' ? null : 200_000)
     const dropped = await $.store.get('coldDropped')
     if (dropped && typeof dropped === 'object' && typeof (dropped as { text?: unknown }).text === 'string') {
       coldDropped = dropped as { at: number; text: string }
@@ -2641,37 +2705,42 @@ export const register: Register = on => {
     // While Claude works the spinner is what matters, so the row steps back.
     const dim = e.props.isWorking
 
-    const lines = buildLines(ctxOf(cwd, model, now), e.props.bodyColumns)
-    // While a command is held, its report takes row one's place: the budget
-    // rows stay, the identity row is the one you need least just then.
-    if (holding !== null && isHidden) lines.length = 0
-    else if (holding !== null && lines.length > 0 && lineFor(1, ctxOf(cwd, model, now)).length > 0) lines.shift()
+    let lines = buildLines(ctxOf(cwd, model, now), e.props.bodyColumns)
+    // While a command is held, its report takes line one's place, every row of
+    // it: the budget rows stay, the identity row is the one you need least then.
+    if (holding !== null && isHidden) lines = []
+    else if (holding !== null) lines = lines.filter(r => r.line !== 1)
     if (lines.length === 0 && holding === null && undoLeft <= 0 && autoShown === null) return next(e)
 
-    // One powerline row. Each cell takes the next cell's background as its
-    // separator's foreground, so the two melt into one another; the last
-    // separator has nothing after it and takes none, or it draws a stub of
-    // colour hanging off the end of the row.
+    // One row of cells, ` · ` between them. No background and no powerline
+    // arrow: the cells are separate readings, and an arrow read as an order
+    // between them. The label is muted so the colour sits on the figure.
+    // Each cell is a Box that does not shrink, so a row the engine finds too
+    // wide is cut at its end, never split inside a cell; buildLines has already
+    // fitted it to bodyColumns.
     //
-    // No `key` on these. `Text` does not take one, and a prop an element does
-    // not take makes the engine throw the whole tree away and draw its own band
-    // instead -- silently, apart from one dim line in the transcript. tsc caught
-    // it; the running session would not have.
+    // No `key` on the Texts. `Text` does not take one, and a prop an element
+    // does not take makes the engine throw the whole tree away and draw its own
+    // band instead -- silently, apart from one dim line in the transcript.
     const row = (parts: Part[]) =>
-      parts.flatMap((part, i) => {
-        const here = bg(i)
-        const after = i === parts.length - 1 ? undefined : bg(i + 1)
-
-        // The tail is its own Text so it can take its own colour, on the same
-        // background so the cell stays one cell.
-        return [
-          Text({ backgroundColor: here, color: part.fg, dimColor: dim, children: [` ${part.text}${part.tail ? '' : ' '}`] }),
-          ...(part.tail
-            ? [Text({ backgroundColor: here, color: part.tail.fg, dimColor: dim, children: [` ${part.tail.text} `] })]
-            : []),
-          Text({ backgroundColor: after, color: here, dimColor: dim, children: [ICON.sep] }),
-        ]
-      })
+      parts.flatMap((part, i) => [
+        ...(i === 0 ? [] : [Text({ color: MUTED, dimColor: dim, children: [` ${ICON.dot} `] })]),
+        Box({
+          flexDirection: 'row',
+          flexShrink: 0,
+          children: [
+            Text({
+              color: part.fg,
+              dimColor: dim,
+              children: [
+                ...(part.label ? [Text({ color: MUTED, dimColor: dim, children: [`${part.label} `] })] : []),
+                part.text,
+                ...(part.tail ? [Text({ color: part.tail.fg, dimColor: dim, children: [` ${part.tail.text}`] })] : []),
+              ],
+            }),
+          ],
+        }),
+      ])
 
     // The held command's report. The buttons answer the call this was drawn
     // for, never whichever one is held by the time the key lands. `refuse` has
@@ -2731,7 +2800,7 @@ export const register: Register = on => {
         ...(holding === null && undoLeft > 0
           ? [Text({ color: MUTED, children: [`undo: /sl undo ${ICON.dot} ${Math.ceil(undoLeft / 60_000)}m`] })]
           : []),
-        ...lines.map(line => Box({ flexDirection: 'row', children: row(line) })),
+        ...lines.map(r => Box({ flexDirection: 'row', children: row(r.parts) })),
       ],
     })
   })
@@ -2814,6 +2883,7 @@ export const register: Register = on => {
         row('t', 'item-reset', 'reset', showReset ? 'on' : 'off', showReset, `${ICON.reset} after 5h and 7d: time to the reset; the week also turns to a date`, MUTED, () => void toggleReset($)),
         row('a', 'item-guard', 'guard', guardOn ? 'on' : 'off', guardOn, 'hold rm -rf, git reset --hard, git clean and a force push; 1 runs, 2 refuses', MUTED, () => void toggleGuard($)),
         row('u', 'item-auto-run', 'auto-run', autoRunName(autoRunSec), autoRunSec !== null, `guard: nothing at risk runs by itself after ${AUTO_RUN_CHOICES.map(autoRunName).join(', ')}; off asks every time`, MUTED, () => void cycleAutoRun($)),
+        row('w', 'item-ct-warn', 'ct warn', ctWarnName(ctWarn), ctWarn !== null, `context turns amber, then red, at ${CT_WARN_CHOICES.map(ctWarnName).join(', ')} tokens; also at 60/85% of the window`, MUTED, () => void cycleCtWarn($)),
         row('k', 'item-cold-gate', 'cold gate', coldGateOn ? 'on' : 'off', coldGateOn, 'cold cache: drop the next prompt once, with the re-read; enter again sends it', MUTED, () => void toggleColdGate($)),
         row('e', 'item-effort', 'effort', effortOverride ?? 'session', effortOverride !== null, choices, effortOverride === null ? MUTED : BLUE, () => cycleEffort($)),
         Text({
@@ -2833,8 +2903,8 @@ export const register: Register = on => {
             Text({ color: BLUE, bold: true, children: ['as the band will draw it'] }),
             ...(lines.length === 0
               ? [Text({ color: MUTED, children: ['nothing switched on'] })]
-              : lines.map((line, i) =>
-                  Text({ color: FG, wrap: 'truncate-end', children: [`${i + 1}  ${line.map(plain).join('  ')}`] }),
+              : lines.map(r =>
+                  Text({ color: FG, wrap: 'truncate-end', children: [`${r.line}  ${r.parts.map(plain).join(` ${ICON.dot} `)}`] }),
                 )),
           ],
         }),
@@ -2950,14 +3020,15 @@ export const register: Register = on => {
         ),
         line('reset (t)', `${ICON.reset}2h14m after 5h, ${ICON.reset}3d15h or ${ICON.reset}Oct 6 11:00pm after 7d, turn by turn`),
         line('reset colour', 'cyan when the reset is close, blue midway, plain further out -- never the gauge colours'),
-        line('narrow', 'a line the terminal has no room for drops its bars: `5h 8%` for `5h \u{25b0}\u{25b1}\u{25b1}\u{25b1}\u{25b1} 8%`'),
+        line('narrow', 'a line with no room drops, in turn, the bars, the effort bar, the week reset, the 5h reset, then wraps between cells'),
         line('theme', 'Tokyo Night Moon on a dark theme, Day on a light one; follows /config'),
         gap,
         Text({ color: BLUE, bold: true, children: ['Reading a gauge'] }),
         line(`${bar(10)}  1-20%`, 'five segments of 20%, rounded UP'),
         line(`${bar(30)}  21-40%`, 'so 19% shows one segment, never none'),
         line(`${bar(90)}  81-100%`, 'a quota must not read lower than it is'),
-        line('colour', 'green under 60%, amber from 60, red from 85'),
+        line('colour', 'green under 60%, amber from 60, red from 85; ct also turns at its token warn'),
+        line('ct warn (w)', 'in /sl settings: context amber from 100k, 200k or 300k tokens, red from twice that, or off'),
         line('cache', 'the hour left on the prompt cache, from the last request: amber inside 20m, red inside 10m, `cold` once gone'),
         line('ch', `cache hit, joins the cell only under ${CACHE_ALERT_BELOW}% -- above that it has nothing to say`),
         gap,

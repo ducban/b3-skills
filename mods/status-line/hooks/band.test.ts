@@ -375,9 +375,10 @@ test('switching to a light theme redraws the band in the Day palette', async ($,
   await $.classic.SessionStart({ source: 'startup' })
   const ui = await $.ui.mount({ plugin: 'status-line', surface: 'terminal', ...BAND })
   // The harness answers `config.list` itself, with no theme row, so the band
-  // starts on Moon: the first cell of a row takes the darkest step.
-  const first = () => ui.find({ type: 'Text', text: /\u{25B0}/u })
-  expect((await first())?.props.backgroundColor).toBe('#3b4261')
+  // starts on Moon. The ` · ` between two cells is drawn in the palette's muted
+  // colour, which differs between the two palettes.
+  const first = () => ui.find({ type: 'Text', text: ' \u{00B7} ' })
+  expect((await first())?.props.color).toBe('#636da6')
 
   // Changing the theme the way /config does raises `config.set`, which is
   // what the mod listens for.
@@ -389,7 +390,7 @@ test('switching to a light theme redraws the band in the Day palette', async ($,
     origin: { kind: 'composer' },
   })
   expect(set.deny).toBeUndefined()
-  expect((await first())?.props.backgroundColor).toBe('#c4c8da')
+  expect((await first())?.props.color).toBe('#848cb5')
 
   await ui.unmount()
 })
@@ -859,7 +860,7 @@ test('with the cold gate on, the prompt after a cold hour is dropped once, and t
   expect(asked.drop).toMatch(/about 660\.0k tokens/)
   expect(fills).toEqual([])
   expect(sent).toEqual(['hello', 'warm'])
-  expect(await ui.find({ type: 'Text', text: /cache cold . enter sends it/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /cache cold: enter sends it/ })).toBeDefined()
 
   // The next Enter is the answer, and its request warms the cache again. The
   // saved copy goes with it.
@@ -1371,9 +1372,10 @@ test('/sl on, off and effort act without a pane, and an unknown verb lists the v
 // pair), the OS is asked. The theme row comes from the test's own `config.list`;
 // what the OS answers is `stand`'s `processes`: macOS prints `Dark`, or exits 1
 // with the key missing in light mode; a box without the command exits 127 with
-// nothing the probe recognises. Read off the first cell, the darkest step.
-const MOON_FIRST = '#3b4261'
-const DAY_FIRST = '#c4c8da'
+// nothing the probe recognises. Read off the ` · ` between two cells, drawn in
+// the palette's muted colour.
+const MOON_FIRST = '#636da6'
+const DAY_FIRST = '#848cb5'
 const appearance = (mode: 'light' | 'dark' | null) => async (argv: readonly string[]) => {
   const done = (exitCode: number, stdout: string, stderr: string) => ({
     exitCode,
@@ -1404,7 +1406,7 @@ const themed = (on: On, theme: string, mode: 'light' | 'dark' | null) => {
 const firstCell = async ($: Parameters<TestBody>[0]) => {
   await $.classic.SessionStart({ source: 'startup' })
   const ui = await $.ui.mount({ plugin: 'status-line', surface: 'terminal', ...BAND })
-  const colour = (await ui.find({ type: 'Text', text: /\u{25B0}/u }))?.props.backgroundColor
+  const colour = (await ui.find({ type: 'Text', text: ' \u{00B7} ' }))?.props.color
   await ui.unmount()
 
   return colour
@@ -1828,5 +1830,92 @@ test('the close button on an sl tab closes all three tabs', async ($, on) => {
     { id: 'sl-settings', kind: 'plugin' },
     { id: 'sl-agents', kind: 'plugin' },
   ])
+  await pane.unmount()
+})
+
+// A phone gives the band some 45 columns. Each fit level keeps every figure and
+// drops only what the next one can live without; past the last level whole
+// cells move to a new row. A cell is one Text, so finding its whole text proves
+// it was not split (24/11/2026: a squeezed powerline row put `(M)`, `✓` and
+// `56%` each under its own cell).
+test('a phone-width band drops the week reset before the 5h one, and never splits a cell', async ($, on) => {
+  stand(on, Date.parse('2026-10-06T07:16:00Z'))
+  endpoint(on, { auth: false })
+  await $.classic.SessionStart({ source: 'startup' })
+  const at = (bodyColumns: number) =>
+    $.ui.mount({ plugin: 'status-line', surface: 'terminal', ...BAND, props: { ...BAND.props, bodyColumns } })
+
+  const wide = await at(120)
+  expect(await wide.find({ type: 'Text', text: /^ct \u{25B0}+\u{25B1}* 66%$/u })).toBeDefined()
+  await wide.unmount()
+
+  // 30: no bars, and the week's reset gone; the 5h countdown stays.
+  const thirty = await at(30)
+  expect(await thirty.find({ type: 'Text', text: /^5h 8% \u{21BB}2h14m$/u })).toBeDefined()
+  expect(await thirty.find({ type: 'Text', text: /^7d 36%$/ })).toBeDefined()
+  await thirty.unmount()
+
+  // 24: the 5h reset goes too.
+  const narrow = await at(24)
+  expect(await narrow.find({ type: 'Text', text: /^5h 8%$/ })).toBeDefined()
+  expect(await narrow.find({ type: 'Text', text: /\u{21BB}/u })).toBeUndefined()
+  await narrow.unmount()
+
+  // 16: the line wraps, and every figure is still a whole cell.
+  const tiny = await at(16)
+  for (const cell of [/^ct 66%$/, /^5h 8%$/, /^7d 36%$/]) expect(await tiny.find({ type: 'Text', text: cell })).toBeDefined()
+  await tiny.unmount()
+})
+
+// Context colour reads tokens: amber from 200k, red from 400k by default, and
+// 60/85% of the window still applies, whichever says more.
+const MOON_GREEN = '#c3e88d'
+const MOON_AMBER = '#ffc777'
+const MOON_RED = '#ff757f'
+const ctUsage = (tokens: number, window: number): SessionUsage => ({
+  startedAt: 0,
+  context: { tokens, window, percent: Math.round((tokens / window) * 100) },
+  rateLimits: [],
+  cost: { usd: 0 },
+})
+const ctColourOf = async ($: Parameters<TestBody>[0]) => {
+  const ui = await $.ui.mount({ plugin: 'status-line', surface: 'terminal', ...BAND })
+  const colour = (await ui.find({ type: 'Text', text: /^ct /u }))?.props.color
+  await ui.unmount()
+
+  return colour
+}
+for (const [tokens, window, want, why] of [
+  [150_000, 1_000_000, MOON_GREEN, 'under 200k on a 1M window'],
+  [250_000, 1_000_000, MOON_AMBER, 'past 200k on a 1M window, though only 25%'],
+  [450_000, 1_000_000, MOON_RED, 'past 400k on a 1M window'],
+  [100_000, 200_000, MOON_GREEN, 'half of a 200k window'],
+  [140_000, 200_000, MOON_AMBER, '70% of a 200k window, under 200k tokens'],
+] as const) {
+  test(`the context colour reads tokens: ${why}`, async ($, on) => {
+    stand(on, undefined, ctUsage(tokens, window))
+    endpoint(on, { auth: false })
+    await $.classic.SessionStart({ source: 'startup' })
+    expect(await ctColourOf($)).toBe(want)
+  })
+}
+
+test('ct warn in /sl settings moves the context thresholds, and off leaves the share alone', async ($, on) => {
+  stand(on, undefined, ctUsage(250_000, 1_000_000))
+  endpoint(on, { auth: false })
+  await $.classic.SessionStart({ source: 'startup' })
+  const pane = await $.ui.mount({ plugin: 'status-line', surface: 'terminal', ...SETTINGS })
+
+  expect(await ctColourOf($)).toBe(MOON_AMBER)
+  // 200k/400k to 300k/600k: 250k is green.
+  await pane.press({ key: 'item-ct-warn' })
+  expect(await ctColourOf($)).toBe(MOON_GREEN)
+  // off: only the share counts, and 25% is green.
+  await pane.press({ key: 'item-ct-warn' })
+  expect(await ctColourOf($)).toBe(MOON_GREEN)
+  // 100k/200k: 250k is red.
+  await pane.press({ key: 'item-ct-warn' })
+  expect(await ctColourOf($)).toBe(MOON_RED)
+
   await pane.unmount()
 })
