@@ -117,7 +117,8 @@ thì số liệu vẫn còn đủ:
 5. tới đây mà vẫn chật thì dòng xuống hàng ở chỗ ` · `, đưa nguyên ô sang hàng mới.
 
 Mod quyết riêng cho từng dòng, dựa vào `bodyColumns` mà bề mặt vẽ đưa cho dải.
-Con số này đã trừ sẵn chỗ cho nút `[-]` của engine. Một dòng chật không kéo
+Con số này đã trừ sẵn chỗ cho nút `[-]` của engine, mod trừ thêm 4 cột cho
+khung của dải. Một dòng chật không kéo
 dòng khác bị cắt theo. Trên dòng hẹp, ô `7d` chỉ giữ đếm ngược, vì đó là mặt
 ngắn hơn. Dải bỏ mốc nào thì `/sl debug` vẫn in đủ.
 
@@ -129,7 +130,11 @@ tự tính cho vừa chứ không để engine bóp.
 
 Hai bảng màu. Nền tối dùng Tokyo Night Moon, đúng màu dòng trạng thái cũ. Nền
 sáng dùng Tokyo Night Day. Từ 0.6.0, dải không tự tô nền nữa mà nằm thẳng trên
-nền của terminal, nên bảng màu chỉ cần giữ cho chữ đọc rõ trên nền đó. Mod đọc
+nền của terminal, nên bảng màu chỉ cần giữ cho chữ đọc rõ trên nền đó. Từ
+0.6.1, các dòng nằm trong một khung bo góc màu nhạt, giống khung Claude Code vẽ
+cho thông báo của nó (như bản nháp feedback), để dải tách hẳn khỏi phần hội
+thoại phía trên. Khung tốn hai dòng và bốn cột, và mờ đi cùng chữ khi Claude
+đang làm việc. Mod đọc
 màu nền từ `/config` lúc khởi động, và đọc lại ở `config.set` khi bạn đổi, nên
 đổi giao diện là dải đổi theo ngay, không cần mở phiên mới.
 
@@ -257,7 +262,7 @@ phần ba và đồng hồ lấy breakdown.
 
 ## Trạng thái
 
-Bản 0.6.0, cài từ marketplace b3-skills ở scope **user**, nên phiên
+Bản 0.6.1, cài từ marketplace b3-skills ở scope **user**, nên phiên
 nào trên máy cũng có. Một lệnh `/sl` với mười verb. 62 test qua
 `claude plugin test`, `tsc -p .` sạch, `claude plugin validate` qua.
 

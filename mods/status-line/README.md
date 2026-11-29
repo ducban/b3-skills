@@ -111,8 +111,8 @@ every figure survives all of it:
 5. then the line wraps at a ` · `, moving whole cells to a new row.
 
 It is decided line by line against the `bodyColumns` the surface hands the
-band, which already leaves out the engine's `[-]`, so one crowded line does not
-strip the others. A narrow line's `7d` cell keeps to its countdown, the shorter
+band, which already leaves out the engine's `[-]`, less the 4 columns of the
+band's frame, so one crowded line does not strip the others. A narrow line's `7d` cell keeps to its countdown, the shorter
 of its two faces, and `/sl debug` prints every reset whatever the band dropped.
 
 On 24/11/2026 the band on a phone, about 50 columns wide, came out in pieces.
@@ -125,7 +125,11 @@ instead of leaving it to the engine.
 Two palettes: Tokyo Night Moon on a dark theme, which is what the old status
 line used, and Tokyo Night Day on a light one. Since 0.6.0 the band paints no
 background of its own. It sits on the terminal's background, so the palette
-only has to keep its text readable there. The theme is read from the `/config`
+only has to keep its text readable there. Since 0.6.1 the rows sit in a round
+frame drawn in the muted colour, the way Claude Code draws its own notices such
+as a feedback draft, so the band reads as one block apart from the transcript.
+The frame costs two rows and four columns, and it dims with the text while
+Claude works. The theme is read from the `/config`
 row at start and again on the `config.set` that changes it, so switching
 redraws the band without a restart.
 
@@ -258,7 +262,7 @@ one, then the main loop's falling to a third and the gauge taking the breakdown.
 
 ## State
 
-Version 0.6.0, installed from the b3-skills marketplace at scope **user**, so
+Version 0.6.1, installed from the b3-skills marketplace at scope **user**, so
 it draws in every session on this box. One command, `/sl`, with ten verbs.
 Sixty-two tests pass under `claude plugin test`, `tsc -p .` is clean and
 `claude plugin validate` passes.

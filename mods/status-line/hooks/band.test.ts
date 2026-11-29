@@ -1849,22 +1849,37 @@ test('a phone-width band drops the week reset before the 5h one, and never split
   expect(await wide.find({ type: 'Text', text: /^ct \u{25B0}+\u{25B1}* 66%$/u })).toBeDefined()
   await wide.unmount()
 
+  // The frame takes 4 columns, so the widths below are the row's plus 4.
   // 30: no bars, and the week's reset gone; the 5h countdown stays.
-  const thirty = await at(30)
+  const thirty = await at(34)
   expect(await thirty.find({ type: 'Text', text: /^5h 8% \u{21BB}2h14m$/u })).toBeDefined()
   expect(await thirty.find({ type: 'Text', text: /^7d 36%$/ })).toBeDefined()
   await thirty.unmount()
 
   // 24: the 5h reset goes too.
-  const narrow = await at(24)
+  const narrow = await at(28)
   expect(await narrow.find({ type: 'Text', text: /^5h 8%$/ })).toBeDefined()
   expect(await narrow.find({ type: 'Text', text: /\u{21BB}/u })).toBeUndefined()
   await narrow.unmount()
 
   // 16: the line wraps, and every figure is still a whole cell.
-  const tiny = await at(16)
+  const tiny = await at(20)
   for (const cell of [/^ct 66%$/, /^5h 8%$/, /^7d 36%$/]) expect(await tiny.find({ type: 'Text', text: cell })).toBeDefined()
   await tiny.unmount()
+})
+
+// The rows sit in one round frame, like Claude Code's own notices, drawn in
+// the palette's muted colour; with nothing to show, no empty frame is left.
+test('the band rows sit in a round muted frame', async ($, on) => {
+  stand(on)
+  endpoint(on, { auth: false })
+  await $.classic.SessionStart({ source: 'startup' })
+  const ui = await $.ui.mount({ plugin: 'status-line', surface: 'terminal', ...BAND })
+
+  const frames = (await ui.findAll({ type: 'Box' })).filter(b => b.props.borderStyle === 'round')
+  expect(frames).toHaveLength(1)
+  expect(frames[0]?.props.borderColor).toBe('#636da6')
+  await ui.unmount()
 })
 
 // Context colour reads tokens: amber from 200k, red from 400k by default, and

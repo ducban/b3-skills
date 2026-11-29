@@ -1983,6 +1983,9 @@ function partsFor(key: ItemKey, ctx: Ctx): Part[] {
 // and `56%` each fell under their own cell (24/11/2026). The width counted is
 // the width drawn: the label and its space, the figure, the tail and its
 // space, and ` · ` between two cells.
+// What the band's frame takes from each row: two borders, one space of padding
+// on each side.
+const BAND_FRAME = 4
 const SEP_WIDTH = 3
 const cellWidth = (p: Part) =>
   (p.label ? [...p.label].length + 1 : 0) + [...p.text].length + (p.tail ? [...p.tail.text].length + 1 : 0)
@@ -2705,7 +2708,7 @@ export const register: Register = on => {
     // While Claude works the spinner is what matters, so the row steps back.
     const dim = e.props.isWorking
 
-    let lines = buildLines(ctxOf(cwd, model, now), e.props.bodyColumns)
+    let lines = buildLines(ctxOf(cwd, model, now), Math.max(1, e.props.bodyColumns - BAND_FRAME))
     // While a command is held, its report takes line one's place, every row of
     // it: the budget rows stay, the identity row is the one you need least then.
     if (holding !== null && isHidden) lines = []
@@ -2800,7 +2803,21 @@ export const register: Register = on => {
         ...(holding === null && undoLeft > 0
           ? [Text({ color: MUTED, children: [`undo: /sl undo ${ICON.dot} ${Math.ceil(undoLeft / 60_000)}m`] })]
           : []),
-        ...lines.map(r => Box({ flexDirection: 'row', children: row(r.parts) })),
+        // The rows sit in a round frame, the way Claude Code draws its own
+        // notices (a feedback draft): the band reads as one block, apart from
+        // the transcript above it. The frame dims with the text while Claude works.
+        ...(lines.length > 0
+          ? [
+              Box({
+                flexDirection: 'column',
+                borderStyle: 'round',
+                borderColor: MUTED,
+                borderDimColor: dim,
+                paddingX: 1,
+                children: lines.map(r => Box({ flexDirection: 'row', children: row(r.parts) })),
+              }),
+            ]
+          : []),
       ],
     })
   })
