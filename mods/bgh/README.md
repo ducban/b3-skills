@@ -1,6 +1,6 @@
 # B3 Grammar Helper (`bgh`)
 
-Grammar ghost text in the Claude Code prompt box. A wrong word gets a yellow underline and the fix shows dim right after it. A band above the prompt, in a dim round frame like Claude Code's own notices, lists every fix and who suggested it; the buttons sit on the line below, so a narrow screen wraps them instead of squeezing the fixes.
+Grammar ghost text in the Claude Code prompt box. A wrong word gets a yellow underline and the fix shows dim right after it. A band above the prompt, in a dim round frame like Claude Code's own notices, lists every fix and who suggested it; the source in bold on top, the fixes below it, then a blank line and the buttons, so a narrow screen wraps them instead of squeezing the fixes.
 
 ```
 pause 0.3 s ─► harper-cli (offline)              ─► underline + ghost text

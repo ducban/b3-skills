@@ -81,7 +81,7 @@ import {
   type Usage,
 } from './core'
 
-const RELEASE = '0.11.2'
+const RELEASE = '0.11.3'
 const HARPER_DELAY_MS = 300
 const HOP_TIMEOUT_MS = 6000
 // Model lists, Langfuse scores and traces: none should hold a command or a tab open for long.
@@ -1377,17 +1377,18 @@ export const register: Register = (on) => {
     }
 
     // A round, dim frame, the way Claude Code draws its own notices, so the band
-    // reads as one block. The fixes get a line of their own that wraps at word
-    // breaks, and the buttons a row below that wraps button by button: in one
+    // reads as one block: who checked, in bold; the fixes on a line of their own
+    // that wraps at word breaks; a blank line; then the buttons, in a row that
+    // wraps button by button. In one
     // row, the buttons kept their width and squeezed the fixes into a column one
     // letter wide (a phone, 29/11/2026).
     return (
       <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1}>
-        <Text wrap="wrap">
-          <Text dimColor>grammar {'\u{b7}'} {sourcesOf(fixes)}  </Text>
-          {fixes.map((f) => `${f.from || '\u{b7}'}\u{2192}${f.to || '\u{2205}'}`).join('  ')}
+        <Text bold wrap="truncate-end">
+          grammar {'\u{b7}'} {sourcesOf(fixes)}
         </Text>
-        <Box flexDirection="row" flexWrap="wrap" columnGap={1}>
+        <Text wrap="wrap">{fixes.map((f) => `${f.from || '\u{b7}'}\u{2192}${f.to || '\u{2205}'}`).join('  ')}</Text>
+        <Box flexDirection="row" flexWrap="wrap" columnGap={1} marginTop={1}>
           <Button key="apply" label={`apply (${applyKeys})`} action={APPLY_ACTION} onPress={apply} />
           {first?.from ? (
             <Button key="ignore" label={`ignore \u{201c}${first.from}\u{201d} (${ignoreKeys})`} action={IGNORE_ACTION} onPress={ignoreFirst} />
