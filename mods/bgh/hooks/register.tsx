@@ -81,7 +81,7 @@ import {
   type Usage,
 } from './core'
 
-const RELEASE = '0.11.1'
+const RELEASE = '0.11.2'
 const HARPER_DELAY_MS = 300
 const HOP_TIMEOUT_MS = 6000
 // Model lists, Langfuse scores and traces: none should hold a command or a tab open for long.
@@ -381,6 +381,11 @@ export const register: Register = (on) => {
   let gen = 0
   let check: Check | undefined
   let bandShown = false
+  // Shell mode: a `!` typed into an empty box turns the box into a shell line,
+  // and the engine keeps the `!` out of the text, so shouldCheck never sees it.
+  // The engine says nothing about the mode, so it is read off the key, and it
+  // ends when the box is empty again or the line is sent.
+  let shellMode = false
   let timers: Timer[] = []
   let cache = new Map<string, CachedEdit[]>()
   let ignore = new Set<string>()
@@ -1204,6 +1209,7 @@ export const register: Register = (on) => {
         <Text bold>This machine</Text>
         {kv('version', `${RELEASE} on ${host} \u{b7} ${platform.os} ${platform.distro} ${platform.arch}`)}
         {kv('harper', harperOk ? harperVersion || 'found' : 'missing', !harperOk)}
+        {kv('shell mode', shellMode ? 'on: the box is a ! line, not checked' : 'off')}
         {kv('keys file', envFile)}
         {kv('set', keysSet.length ? keysSet.join(', ') : 'nothing', !keysSet.length)}
         {commentedOnly(lastEnvFile, MUST_BE_LIVE).length
@@ -1370,14 +1376,23 @@ export const register: Register = (on) => {
       $.ui.toast(`Grammar: ignoring \u{201c}${normalizeWord(first.from)}\u{201d} from now on`)
     }
 
+    // A round, dim frame, the way Claude Code draws its own notices, so the band
+    // reads as one block. The fixes get a line of their own that wraps at word
+    // breaks, and the buttons a row below that wraps button by button: in one
+    // row, the buttons kept their width and squeezed the fixes into a column one
+    // letter wide (a phone, 29/11/2026).
     return (
-      <Box>
-        <Text dimColor>grammar {'\u{b7}'} {sourcesOf(fixes)} </Text>
-        <Text>{fixes.map((f) => `${f.from || '\u{b7}'}\u{2192}${f.to || '\u{2205}'}`).join('  ')} </Text>
-        <Button key="apply" label={`apply (${applyKeys})`} action={APPLY_ACTION} onPress={apply} />
-        {first?.from ? (
-          <Button key="ignore" label={`ignore \u{201c}${first.from}\u{201d} (${ignoreKeys})`} action={IGNORE_ACTION} onPress={ignoreFirst} />
-        ) : null}
+      <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1}>
+        <Text wrap="wrap">
+          <Text dimColor>grammar {'\u{b7}'} {sourcesOf(fixes)}  </Text>
+          {fixes.map((f) => `${f.from || '\u{b7}'}\u{2192}${f.to || '\u{2205}'}`).join('  ')}
+        </Text>
+        <Box flexDirection="row" flexWrap="wrap" columnGap={1}>
+          <Button key="apply" label={`apply (${applyKeys})`} action={APPLY_ACTION} onPress={apply} />
+          {first?.from ? (
+            <Button key="ignore" label={`ignore \u{201c}${first.from}\u{201d} (${ignoreKeys})`} action={IGNORE_ACTION} onPress={ignoreFirst} />
+          ) : null}
+        </Box>
       </Box>
     )
   })
@@ -1387,6 +1402,8 @@ export const register: Register = (on) => {
   on('prompt.edit', async ($, e, next) => {
     const box = await next(e)
     const text = box.text
+    if (e.text === '' && e.key?.key === '!' && !text.startsWith('!')) shellMode = true
+    else if (text === '') shellMode = false
 
     // Harper installed after the session started: look again, at most every 30 s.
     if (!harperOk && Date.now() - harperProbedAt > 30_000) {
@@ -1408,7 +1425,7 @@ export const register: Register = (on) => {
       bandShown = false
       void update($, fixesAtom, () => [])
     }
-    if (!prefs.enabled || !shouldCheck(text)) return box
+    if (!prefs.enabled || shellMode || !shouldCheck(text)) return box
 
     const c: Check = {
       gen,
@@ -1653,6 +1670,7 @@ export const register: Register = (on) => {
   })
 
   on('prompt.submit', async ($, e, next) => {
+    shellMode = false
     // Sent with fixes still showing: the person passed them up.
     const passed = check?.shown && check.issues.length ? check : undefined
     check = undefined

@@ -1,6 +1,6 @@
 # B3 Grammar Helper (`bgh`)
 
-Grammar ghost text in the Claude Code prompt box. A wrong word gets a yellow underline and the fix shows dim right after it. A band above the prompt lists every fix and who suggested it.
+Grammar ghost text in the Claude Code prompt box. A wrong word gets a yellow underline and the fix shows dim right after it. A band above the prompt, in a dim round frame like Claude Code's own notices, lists every fix and who suggested it; the buttons sit on the line below, so a narrow screen wraps them instead of squeezing the fixes.
 
 ```
 pause 0.3 s ─► harper-cli (offline)              ─► underline + ghost text
@@ -140,6 +140,8 @@ No key at all still works: the chain falls through to Haiku on the session's own
 ## What it skips
 
 Drafts under four words, slash commands, `!` shell lines, Vietnamese, and anything inside code, paths, URLs, flags, `@mentions`, `{placeholders}` and identifiers. Words on the ignore list too.
+
+A shell line is caught two ways: a draft that starts with `!`, and the box's shell mode, where the engine keeps the `!` out of the text. The engine doesn't report that mode, so the mod reads it off a `!` typed into an empty box, and drops it once the box is empty again or the line is sent. `/bgh debug` shows it as `shell mode`. Before 0.11.2 a shell line was checked like prose: `claude` came back as `clade`.
 
 ## Cost
 
