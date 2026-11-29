@@ -1882,6 +1882,31 @@ test('the band rows sit in a round muted frame', async ($, on) => {
   await ui.unmount()
 })
 
+// Before a line wraps it drops its icons, which only decorate; the version
+// keeps a `v` so it still says what it is (a phone, 29/11/2026).
+test('a narrow identity line drops its icons before it wraps, and the version reads v0.1.0', async ($, on) => {
+  stand(on)
+  endpoint(on, { auth: false })
+  await $.classic.SessionStart({ source: 'startup' })
+  const at = (bodyColumns: number) =>
+    $.ui.mount({ plugin: 'status-line', surface: 'terminal', ...BAND, props: { ...BAND.props, bodyColumns } })
+
+  const wide = await at(160)
+  expect(await wide.find({ type: 'Text', text: /^\u{2302} 0\.1\.0$/u })).toBeDefined()
+  await wide.unmount()
+
+  let found = false
+  for (let w = 120; w >= 20 && !found; w -= 1) {
+    const ui = await at(w)
+    if (await ui.find({ type: 'Text', text: /^v0\.1\.0$/ })) {
+      found = true
+      expect(await ui.find({ type: 'Text', text: /[\u{2302}\u{F1B2}\u{F07B}]/u })).toBeUndefined()
+    }
+    await ui.unmount()
+  }
+  expect(found).toBe(true)
+})
+
 // Context colour reads tokens: amber from 200k, red from 400k by default, and
 // 60/85% of the window still applies, whichever says more.
 const MOON_GREEN = '#c3e88d'

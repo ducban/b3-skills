@@ -105,10 +105,14 @@ every figure survives all of it:
 
 2. the effort bar, so the model cell keeps only `(M)`. A folder name past 12
    characters is cut with `…`.
-3. the reset on the week and on a per-model week.
-4. the reset on `5h`. That's the countdown a person actually waits on, so it
+3. the icons, which only decorate. `Fable 5.2 (M)` reads as a model and
+   `main ✓` as a branch without them. The version is the one cell that needs a
+   word, so `⌂ 0.5.6` becomes `v0.5.6`. On a phone this alone usually saves the
+   identity line from wrapping (29/11/2026).
+4. the reset on the week and on a per-model week.
+5. the reset on `5h`. That's the countdown a person actually waits on, so it
    goes last.
-5. then the line wraps at a ` · `, moving whole cells to a new row.
+6. then the line wraps at a ` · `, moving whole cells to a new row.
 
 It is decided line by line against the `bodyColumns` the surface hands the
 band, which already leaves out the engine's `[-]`, less the 4 columns of the
@@ -262,7 +266,7 @@ one, then the main loop's falling to a third and the gauge taking the breakdown.
 
 ## State
 
-Version 0.6.1, installed from the b3-skills marketplace at scope **user**, so
+Version 0.6.2, installed from the b3-skills marketplace at scope **user**, so
 it draws in every session on this box. One command, `/sl`, with ten verbs.
 Sixty-two tests pass under `claude plugin test`, `tsc -p .` is clean and
 `claude plugin validate` passes.

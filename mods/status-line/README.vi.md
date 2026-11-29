@@ -111,10 +111,14 @@ thì số liệu vẫn còn đủ:
 
 2. bỏ thanh effort, ô model chỉ còn `(M)`. Tên thư mục dài quá 12 ký tự thì bị
    cắt, thêm `…`.
-3. bỏ mốc reset của tuần và của tuần theo model.
-4. bỏ mốc reset của `5h`. Đây là đồng hồ người ta thật sự ngồi chờ, nên bỏ sau
+3. bỏ icon, vì icon chỉ để trang trí. Không có icon thì `Fable 5.2 (M)` vẫn rõ là
+   model, `main ✓` vẫn rõ là nhánh. Riêng ô phiên bản cần một chữ để biết nó là
+   gì, nên `⌂ 0.5.6` thành `v0.5.6`. Trên điện thoại, chỉ bước này thường đã đủ
+   để dòng đầu khỏi xuống hàng (29/11/2026).
+4. bỏ mốc reset của tuần và của tuần theo model.
+5. bỏ mốc reset của `5h`. Đây là đồng hồ người ta thật sự ngồi chờ, nên bỏ sau
    cùng.
-5. tới đây mà vẫn chật thì dòng xuống hàng ở chỗ ` · `, đưa nguyên ô sang hàng mới.
+6. tới đây mà vẫn chật thì dòng xuống hàng ở chỗ ` · `, đưa nguyên ô sang hàng mới.
 
 Mod quyết riêng cho từng dòng, dựa vào `bodyColumns` mà bề mặt vẽ đưa cho dải.
 Con số này đã trừ sẵn chỗ cho nút `[-]` của engine, mod trừ thêm 4 cột cho
@@ -262,7 +266,7 @@ phần ba và đồng hồ lấy breakdown.
 
 ## Trạng thái
 
-Bản 0.6.1, cài từ marketplace b3-skills ở scope **user**, nên phiên
+Bản 0.6.2, cài từ marketplace b3-skills ở scope **user**, nên phiên
 nào trên máy cũng có. Một lệnh `/sl` với mười verb. 62 test qua
 `claude plugin test`, `tsc -p .` sạch, `claude plugin validate` qua.
 

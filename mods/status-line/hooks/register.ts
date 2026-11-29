@@ -1802,10 +1802,17 @@ const plain = (p: Part) => `${p.label ? `${p.label} ` : ''}${p.text}${p.tail ? `
 // can live without:
 //   1  the quota and cache bars: `5h 8%` for `5h ▰▱▱▱▱ 8%`
 //   2  the effort bar, leaving `(M)`; a folder name past 12 characters is cut
-//   3  the reset on the week and on a per-model week
-//   4  the reset on the five hours, the one a person waits on, so it goes last
-// Past 4 the line wraps between cells. `/sl debug` still prints every reset.
-const FIT_LEVELS = 4
+//   3  the icons, which only decorate: `Fable 5.2 (M)` reads as a model and
+//      `main ✓` as a branch without them; the version turns `⌂ 0.5.6` into
+//      `v0.5.6`, the one cell that needs a word to say what it is
+//   4  the reset on the week and on a per-model week
+//   5  the reset on the five hours, the one a person waits on, so it goes last
+// Past 5 the line wraps between cells. `/sl debug` still prints every reset.
+const FIT_LEVELS = 5
+const ICONLESS = 3
+// An identity cell's icon and the gap after it, or nothing once the line has
+// dropped its icons.
+const iconOf = (ctx: Ctx, icon: string, gap = '  ') => (levelOf(ctx) >= ICONLESS ? '' : `${icon}${gap}`)
 type Ctx = { folder: string; model: string; windows: Window[]; now: number; level?: number }
 const levelOf = (ctx: Ctx) => ctx.level ?? 0
 
@@ -1829,7 +1836,7 @@ const resetColor = (left: number, window: number) =>
 const resetFor = (w: Window, now: number, level = 0): Part['tail'] => {
   if (!showReset || typeof w.resetsAt !== 'number') return undefined
   const item = itemForWindow(w)
-  if (level >= 4 || (level >= 3 && item !== 'five_hour')) return undefined
+  if (level >= 5 || (level >= 4 && item !== 'five_hour')) return undefined
   const compact = level >= 1
   const window = WINDOW_MS[item]
   if (window === undefined) return undefined
@@ -1847,7 +1854,7 @@ function partsFor(key: ItemKey, ctx: Ctx): Part[] {
   if (key === 'dir') {
     const folder = levelOf(ctx) >= 2 && [...ctx.folder].length > 12 ? `${[...ctx.folder].slice(0, 11).join('')}\u{2026}` : ctx.folder
 
-    return [{ fg: BLUE, text: `${ICON.folder}  ${folder}` }]
+    return [{ fg: BLUE, text: `${iconOf(ctx, ICON.folder)}${folder}` }]
   }
 
   if (key === 'model') {
@@ -1860,10 +1867,10 @@ function partsFor(key: ItemKey, ctx: Ctx): Part[] {
       {
         fg: PINK,
         text: !eff
-          ? `${ICON.model}  ${name}`
+          ? `${iconOf(ctx, ICON.model)}${name}`
           : levelOf(ctx) >= 2
-            ? `${ICON.model}  ${name} (${eff.letter})`
-            : `${ICON.model}  ${name} ${eff.bar} (${eff.letter})`,
+            ? `${iconOf(ctx, ICON.model)}${name} (${eff.letter})`
+            : `${iconOf(ctx, ICON.model)}${name} ${eff.bar} (${eff.letter})`,
       },
     ]
   }
@@ -1874,7 +1881,7 @@ function partsFor(key: ItemKey, ctx: Ctx): Part[] {
     return [
       {
         fg: isDirty ? AMBER : isAhead ? CYAN : GREEN,
-        text: `${ICON.branch}  ${branch} ${isDirty ? ICON.dirty : isAhead ? ICON.ahead : ICON.clean}`,
+        text: `${iconOf(ctx, ICON.branch)}${branch} ${isDirty ? ICON.dirty : isAhead ? ICON.ahead : ICON.clean}`,
       },
     ]
   }
@@ -1882,7 +1889,12 @@ function partsFor(key: ItemKey, ctx: Ctx): Part[] {
   if (key === 'version') {
     if (projectVersion === null) return []
 
-    return [{ fg: FG, text: `${ICON.version} ${projectVersion}` }]
+    return [
+      {
+        fg: FG,
+        text: levelOf(ctx) >= ICONLESS ? `${/^v/i.test(projectVersion) ? '' : 'v'}${projectVersion}` : `${ICON.version} ${projectVersion}`,
+      },
+    ]
   }
 
   if (key === 'context') {
@@ -3037,7 +3049,7 @@ export const register: Register = on => {
         ),
         line('reset (t)', `${ICON.reset}2h14m after 5h, ${ICON.reset}3d15h or ${ICON.reset}Oct 6 11:00pm after 7d, turn by turn`),
         line('reset colour', 'cyan when the reset is close, blue midway, plain further out -- never the gauge colours'),
-        line('narrow', 'a line with no room drops, in turn, the bars, the effort bar, the week reset, the 5h reset, then wraps between cells'),
+        line('narrow', 'a line with no room drops, in turn, the bars, the effort bar, the icons, the week reset, the 5h reset, then wraps between cells'),
         line('theme', 'Tokyo Night Moon on a dark theme, Day on a light one; follows /config'),
         gap,
         Text({ color: BLUE, bold: true, children: ['Reading a gauge'] }),
