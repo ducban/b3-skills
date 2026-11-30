@@ -18,8 +18,8 @@ b3-skills/
 
 | Mod (`mods/`) | Làm gì |
 |---|---|
-| `bgh` (B3 Grammar Helper) | Gạch chân lỗi ngữ pháp ngay trong ô prompt khi gõ tiếng Anh, gợi ý hiện mờ ngay sau chữ sai. Harper chạy offline trước, rồi chuỗi OpenRouter → OpenAI → Fireworks → Haiku sửa cách dùng từ. Model nào nhà cung cấp gỡ thì mod tự báo, và đếm tỉ lệ bạn nhận gợi ý theo từng model. `/bgh` mở pane. Chạy trên Linux, macOS, Windows; khác biệt từng máy ở [README riêng](mods/bgh/README.md). |
-| `status-line` | Status line vẽ trong dải phía trên ô prompt: thư mục, model kèm effort, git, các thước context, 5h, 7d và quota theo model. `/sl` mở pane settings. Gộp từ repo `ducban/sl-mod` ngày 13/11/2026, giữ đủ lịch sử commit, rồi đổi tên từ `sl-mod`. [README riêng](mods/status-line/README.md). |
+| `bgh` (B3 Grammar Helper) | Gạch chân lỗi ngữ pháp ngay trong ô prompt khi gõ tiếng Anh, gợi ý hiện mờ ngay sau chữ sai. Harper chạy offline trước, rồi chuỗi OpenRouter → OpenAI → Fireworks → AMD Token Lab → Haiku sửa cách dùng từ. Dải phía trên ô prompt liệt kê từng lỗi kèm nguồn gợi ý, trong khung bo góc tự xuống dòng khi màn hình hẹp. Dòng lệnh shell (`!`) thì để yên. Model nào nhà cung cấp gỡ thì mod tự báo, và đếm tỉ lệ bạn nhận gợi ý theo từng model. `/bgh` mở pane; Esc một lần hoặc `q` đóng hết các tab. Chạy trên Linux, macOS, Windows; khác biệt từng máy ở [README riêng](mods/bgh/README.md). |
+| `status-line` | Status line vẽ trong dải phía trên ô prompt, nằm trong khung bo góc: thư mục, model kèm effort, git, các thước context, 5h, 7d và quota theo model. Màn hình hẹp thì bỏ dần thanh vạch, effort, icon theo thứ tự cố định, con số nào cũng giữ, nên đọc được cả trên điện thoại. Có guard giữ `rm -rf`, `git reset --hard`, `git clean`, force push lại, đo thứ sắp mất, và chỉ hỏi khi thật có thứ mất. `/sl` mở pane settings. Gộp từ repo `ducban/sl-mod` ngày 13/11/2026, giữ đủ lịch sử commit, rồi đổi tên từ `sl-mod`. [README riêng](mods/status-line/README.md). |
 
 `b3-write-human` và `b3-figure-drawing` đứng ở hai chặng đầu của một bài viết. `humanizer` và Vale đứng sau.
 
