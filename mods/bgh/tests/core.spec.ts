@@ -19,6 +19,7 @@ import {
   creditOf,
   mergeTally,
   mergeWords,
+  pageOf,
   mergeCache,
   keyLabel,
   keyName,
@@ -531,5 +532,20 @@ describe('key names added to an older keys file', () => {
   })
   test('commented AMD names add no route', () => {
     expect(chain(parseDotenv(old + keyNamesAppendix(old, ['AMD_API_KEY'], '1'))).map((h) => h.route)).not.toContain('amd')
+  })
+})
+
+describe('ignore list pages', () => {
+  const words = Array.from({ length: 20 }, (_, i) => `w${String(i).padStart(2, '0')}`).reverse()
+  test('nine a page, sorted, with the count', () => {
+    const p = pageOf(words, 0)
+    expect(p.words).toEqual(['w00', 'w01', 'w02', 'w03', 'w04', 'w05', 'w06', 'w07', 'w08'])
+    expect([p.page, p.pages, p.total]).toEqual([0, 3, 20])
+    expect(pageOf(words, 2).words).toEqual(['w18', 'w19'])
+  })
+  test('a page past the end, or below zero, lands on a real one', () => {
+    expect(pageOf(words.slice(0, 10), 5).page).toBe(1)
+    expect(pageOf(words, -3).page).toBe(0)
+    expect(pageOf([], 4)).toEqual({ words: [], page: 0, pages: 1, total: 0 })
   })
 })

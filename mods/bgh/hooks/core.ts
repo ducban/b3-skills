@@ -375,6 +375,16 @@ export function mergeWords(fresh: unknown, add: string[], remove: string[]): str
   return [...set]
 }
 
+// One page of the ignore list as the settings pane shows it: sorted, `size` a page, the page
+// number clamped so a list that shrank under the pane still lands on a real page.
+export const IGNORE_PAGE_SIZE = 9
+export function pageOf(words: Iterable<string>, page: number, size: number = IGNORE_PAGE_SIZE): { words: string[]; page: number; pages: number; total: number } {
+  const all = [...words].sort()
+  const pages = Math.max(1, Math.ceil(all.length / size))
+  const at = Math.min(Math.max(0, Math.floor(page) || 0), pages - 1)
+  return { words: all.slice(at * size, at * size + size), page: at, pages, total: all.length }
+}
+
 // The stored answers with ours laid over them (ours win, ours count as newest), at most `max`.
 export function mergeCache<T>(fresh: unknown, ours: [string, T][], max: number): [string, T][] {
   const map = new Map<string, T>(Array.isArray(fresh) ? (fresh as [string, T][]).filter((e) => Array.isArray(e) && typeof e[0] === 'string') : [])

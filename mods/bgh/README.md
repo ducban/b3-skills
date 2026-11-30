@@ -76,7 +76,7 @@ On a Mac these are Option keys, and Option types `å` unless the terminal sends 
 | `/bgh reload` | read the keys file again |
 | `/bgh keys` | bind apply and ignore: alt+a and alt+i, else alt+shift+a and alt+shift+i; same as `k` in the setup guide |
 | `/bgh ignore <word>`, `unignore <word>` | add to or take off the ignore list |
-| `/bgh ignored` | opens `bgh settings`, where the list is |
+| `/bgh ignored` | prints the whole list, then opens `bgh settings` |
 | `/bgh clear-cache` | forget the remembered LLM answers |
 | `/bgh help` | the `bgh help` tab: every command and every key |
 
@@ -107,6 +107,7 @@ A key or `LANGFUSE_*` line left behind a `#` in the keys file is flagged on top,
 | `t` | Langfuse tracing on or off |
 | `c` | forget the cached LLM answers |
 | `1`–`9` | take a word off the ignore list |
+| `[`, `]` | previous and next page of the ignore list, nine words a page; shown only past nine |
 
 Choices are saved in the mod's own store and carry over to the next session; each machine keeps its own.
 

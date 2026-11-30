@@ -37,6 +37,7 @@ import {
   mergeCache,
   mergeTally,
   mergeWords,
+  pageOf,
   liveModel,
   newerSibling,
   parseModelList,
@@ -81,7 +82,7 @@ import {
   type Usage,
 } from './core'
 
-const RELEASE = '0.11.3'
+const RELEASE = '0.11.4'
 const HARPER_DELAY_MS = 300
 const HOP_TIMEOUT_MS = 6000
 // Model lists, Langfuse scores and traces: none should hold a command or a tab open for long.
@@ -389,6 +390,7 @@ export const register: Register = (on) => {
   let timers: Timer[] = []
   let cache = new Map<string, CachedEdit[]>()
   let ignore = new Set<string>()
+  let ignorePage = 0
   let spent = 0
   // What each provider listed, fetched at most every MODELS_TTL_MS; an error says why not.
   let listed: Partial<Record<ApiRoute, ListedModel[]>> = {}
@@ -774,8 +776,12 @@ export const register: Register = (on) => {
         $.ui.toast(`Grammar: \u{201c}${word}\u{201d} is checked again`)
         return { text: `\u{201c}${word}\u{201d} is checked again.` }
       case 'ignored':
-        if (await show(SETTINGS_PANE)) return { text: 'Ignored words are at the bottom of bgh settings; 1\u{2013}9 takes one off.' }
-        return { text: ignore.size ? [...ignore].sort().join(', ') : 'Nothing ignored yet.' }
+      {
+        // The whole list as text every time: the pane shows nine a page, this is the one place to read it all.
+        const list = ignore.size ? `${ignore.size} ignored: ${[...ignore].sort().join(', ')}` : 'Nothing ignored yet.'
+        if (await show(SETTINGS_PANE)) return { text: `${list}\nIn bgh settings, 1\u{2013}9 takes one off and [ ] turn the page.` }
+        return { text: list }
+      }
       case 'keys': {
         $.ui.toast(keysBound(await setUpKeys($, keysPlace())))
         await redraw()
@@ -1107,7 +1113,9 @@ export const register: Register = (on) => {
     const newer = firstRoute === 'openrouter' ? newerSibling(hops.find((h) => h.route === firstRoute)?.model ?? '', firstList) : undefined
     const firstModel = prefs.models[firstRoute] ?? hops.find((h) => h.route === firstRoute)?.model ?? choices[0] ?? ''
     const onOff = (b: boolean) => (b ? 'on' : 'off')
-    const words = [...ignore].sort().slice(0, 9)
+    const shown = pageOf(ignore, ignorePage)
+    ignorePage = shown.page
+    const words = shown.words
     const llmLine = hops.length ? hops.map((h) => `${h.route} ${modelName(h.model)}`).join(' \u{2192} ') : 'off'
 
     return (
@@ -1159,7 +1167,7 @@ export const register: Register = (on) => {
           redraw()
         })}
         <Box marginTop={1}>
-          <Text bold>{ignore.size > 9 ? `Ignored words (first 9 of ${ignore.size})` : 'Ignored words'}</Text>
+          <Text bold>{shown.pages > 1 ? `Ignored words (page ${shown.page + 1} of ${shown.pages}, ${shown.total} in all)` : 'Ignored words'}</Text>
         </Box>
         {words.length ? (
           <Box flexDirection="row" columnGap={2} flexWrap="wrap">
@@ -1186,6 +1194,12 @@ export const register: Register = (on) => {
           <Text dimColor>{`none yet: ${ignoreKeys} on the band ignores a word`}</Text>
         )}
         {words.length ? <Text dimColor>a number puts that word back in the check</Text> : null}
+        {shown.pages > 1 ? (
+          <Box flexDirection="row" columnGap={2}>
+            <Button key="ign-prev" label="previous page" hotkey="[" plain onPress={() => { ignorePage = shown.page === 0 ? shown.pages - 1 : shown.page - 1; redraw() }} />
+            <Button key="ign-next" label="next page" hotkey="]" plain onPress={() => { ignorePage = (shown.page + 1) % shown.pages; redraw() }} />
+          </Box>
+        ) : null}
         <Button key="close" label="close" hotkey="q" plain onPress={() => void closePanes($)} />
       </Box>
     )
@@ -1309,7 +1323,7 @@ export const register: Register = (on) => {
         {line('/bgh on | off', 'switch checking on or off')}
         {line('/bgh reload', 'read the keys file again')}
         {line('/bgh ignore <word>', 'never flag this word (unignore <word> undoes it)')}
-        {line('/bgh ignored', 'opens bgh settings, where the list is')}
+        {line('/bgh ignored', 'prints the whole list and opens bgh settings')}
         {line('/bgh clear-cache', 'forget the remembered LLM answers')}
         <Box marginTop={1}>
           <Text bold>In the prompt</Text>
@@ -1320,7 +1334,7 @@ export const register: Register = (on) => {
           <Text bold>In the tabs</Text>
         </Box>
         {line('bgh setup', 'h look for harper \u{b7} r reload keys \u{b7} x test every route')}
-        {line('bgh settings', 'g grammar \u{b7} l llm \u{b7} f first route \u{b7} m model \u{b7} d delay \u{b7} t langfuse \u{b7} c cache \u{b7} 1\u{2013}9 un-ignore')}
+        {line('bgh settings', 'g grammar \u{b7} l llm \u{b7} f first route \u{b7} m model \u{b7} d delay \u{b7} t langfuse \u{b7} c cache \u{b7} 1\u{2013}9 un-ignore \u{b7} [ ] page')}
         {line('bgh debug', 'x test every route \u{b7} u refresh')}
         {line('Tab, Esc', 'Tab walks the buttons; Esc closes the tabs')}
         <Box marginTop={1}>
