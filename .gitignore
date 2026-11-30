@@ -6,3 +6,6 @@ mods/*/.claude-plugin/types/
 .claude/
 .crush/
 skills-lock.json
+
+# graphify knowledge graph (machine-local)
+graphify-out/
