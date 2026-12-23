@@ -52,6 +52,7 @@ Chỉ ghi từ đã chạy qua chuỗi trên một bài thật, đừng điền 
 | compaction | 5 | dịch là phải dựng mới |
 | zero-shot, agentic, iterative, workflow | 5 | nghề dùng trơn trong câu tiếng Việt, không dịch không chú |
 | sprint, backlog, deadline | 5 | `tai-lieu-tieng-viet.md`, luật 6 |
+| ticket | 5 | nghề dùng nguyên tiếng Anh trong công cụ quản lý công việc |
 | unit economics | 5 | dịch là phải dựng mới; "kinh tế đơn vị" bị người đọc trả lại ngày 18/11/2026 |
 
 ## Bản dịch đã loại
@@ -70,6 +71,7 @@ kỹ thuật, xem mục "Chặn cụm, đừng chặn từ" ở `thuat-ngu.md`.
 | kinh tế đơn vị (unit economics) | unit economics | dịch từng chữ, chưa ai trong nghề dùng |
 | ghế (seat, trong bảng giá phần mềm) | người dùng | dịch từng chữ; bảng giá tiếng Việt tính theo người dùng: "mỗi người dùng thêm" |
 | biên đóng góp (contribution margin) | số dư đảm phí (contribution margin) | dịch từng chữ, thua cửa 3: kế toán quản trị đã có từ quen dùng |
+| vé (ticket, trong công cụ quản lý công việc) | ticket | dịch từng chữ; người đọc trả lại ngày 04/11/2026 |
 
 ## Chỗ còn tranh
 

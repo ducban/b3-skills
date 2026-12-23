@@ -8,7 +8,7 @@ description: |
   deck that has a shape reading would lose. Not for decorative diagrams, and
   not for knowledge graphs.
 metadata:
-  version: "1.1.2"
+  version: "1.1.3"
   library: figlib.mjs
 ---
 
@@ -85,6 +85,12 @@ and the verification disagree → `gap`.
 - **A title is a name and a note says what the eye can't get.** The page
   carries status and date; the reader is already looking at the layout. If
   deleting `note` loses nothing, leave it out.
+- **A figure for a slide or a leadership report carries a title, short axis
+  labels and line labels, nothing else.** An axis label is a noun plus the unit
+  in parentheses: "Tính năng đã hoàn thiện (%)", not "Phần trăm đầu việc đã
+  xong, trung bình theo tính năng". How the number was counted goes in the text
+  beside the figure, never printed on it. Skip `legend` when the lines already
+  carry labels. Keep a slide figure to two lines.
 - **Vietnamese numbers** in Vietnamese documents: `61,5%` not `61.5%`. `vnum()`
   handles it; pass `digits` when a money column needs even decimals.
 - Numbers in a figure must match numbers in the text and carry the same

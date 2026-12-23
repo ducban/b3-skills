@@ -46,6 +46,13 @@ Mục tiêu là người đọc hiểu, làm được, và gỡ được khi h�
 - **Xin quyền**: lý do đứng trước câu hỏi.
 - **Một hành động một tên** suốt luồng. Đã gọi "đăng nhập" thì không đổi sang
   "truy cập tài khoản" ở màn sau.
+- **Câu phụ không nói hộ nút.** Cạnh nút đã ghi "Chép" thì không viết "Bấm
+  Chép để lấy đường dẫn rồi dán vào chat". Thước thử: xoá câu đó thì người
+  dùng mất thông tin nào không bày ở chỗ khác. Không mất thì bỏ. Có mất thì
+  hỏi tiếp thông tin ấy có nên nằm ngay trên nút: nút "Chép đường dẫn" tốt hơn
+  nút "Chép" kèm một câu giải thích. Câu phụ đáng viết khi nó nói điều mắt
+  không thấy: màn trống chỉ sang chỗ khác, hậu quả không lấy lại được, ngưỡng
+  tối thiểu của ô nhập, con số vừa đọc lúc mấy giờ.
 - **Giữ nguyên** placeholder `{name}`, `{{count}}`, `%s`, thẻ HTML, cú pháp
   ICU, khóa bản địa hóa (localization key), nhãn trợ năng, luật số nhiều, và
   giới hạn ký tự của chuỗi gốc. Đếm ký tự trước khi nộp.
@@ -119,6 +126,23 @@ Câu đó nói đúng thứ đã biết và không nói thêm.
 
 > Chúng tôi đã và đang nỗ lực hết sức để đảm bảo tiến độ.
 > → Phần API đã xong. UI còn chờ xác nhận thiết kế nên chưa chốt ngày bàn giao.
+
+## Bảng hướng dẫn điền form
+
+Bảng để một người điền tay vào form phải ghi đúng thứ họ gõ, họ không phải
+đoán.
+
+- Mỗi ô của form là một cột trong bảng.
+- Ô nhập ghi đúng chuỗi phải gõ. Ô chọn ghi đúng tên lựa chọn hiện trên màn
+  hình; không nhớ chắc thì mở màn hình ra xem trước khi viết.
+- Ô bỏ trống ghi "Để trống".
+- Giá trị bí mật thì tả hình dạng ("mở đầu bằng `sk-`"), không viết một khoá
+  giả đầy đủ.
+
+> Cột "Đường dẫn" ghi "mọi đường dẫn", cột "Xác thực" ghi "header tên apikey,
+> không có chữ Bearer".
+> → Cột "Đường dẫn" ghi "Để trống", cột "Kiểu xác thực" ghi "Custom header",
+> cột "Tên header" ghi `apikey`.
 
 ## Cụm máy viết hay gặp trong văn ngắn
 

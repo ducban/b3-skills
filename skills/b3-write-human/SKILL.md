@@ -11,7 +11,7 @@ description: |
   output behind a self-audit. Complements `humanizer`, which cleans text
   that already exists; this one governs text as it is being written.
 metadata:
-  version: "1.12.0"
+  version: "1.13.0"
   companion: humanizer
 ---
 
@@ -28,6 +28,8 @@ A generation-time rule set. You load this before you write, not after.
 | Long or high-stakes piece | this skill to draft, then `humanizer` to audit |
 
 `humanizer` carries the full 33-pattern catalog, the false-positive list, and voice calibration. Don't restate it here. When a judgment call goes beyond the rules below, read the `humanizer` skill instead of guessing (`~/.claude/skills/humanizer/SKILL.md` on the host, `/app/skills/humanizer/SKILL.md` inside a NanoClaw agent container).
+
+**Personal overlay.** If the file `~/.claude/b3-write-human.ca-nhan.md` exists, read it after this file. It holds one person's voice and preferences. Where it disagrees with this skill, the personal file wins. If the file is absent, skip this step; the skill is complete without it.
 
 ## Banned vocabulary
 
@@ -65,6 +67,23 @@ The banned list above is English. Vietnamese has its own tells, mostly translati
 - Thuật ngữ nghề đã dịch sang tiếng Việt thì kèm tiếng Anh trong ngoặc ngay sau: "việc nền (background jobs)". Tài liệu dài chú lại ở mỗi mục và trong mọi tiêu đề chứa nó (luật 4 của `tai-lieu-tieng-viet.md`).
 - Gạch đầu dòng dịch từ đầu đề tiếng Anh: "Trường hợp Marvel Rivals", "Metaverse tự ghi là thiếu cơ chế AI NPC đã kiểm chứng". Một ý nêu sự việc thì viết thành câu có chủ ngữ và động từ: "Tiền lệ xấu đã xảy ra với Marvel Rivals". Đọc to từng dòng và hỏi người Việt có nói câu đó không.
 - Viết "trường hợp", không viết "ca": "trường hợp Marvel Rivals", không "ca Marvel Rivals".
+- Cụm tự ghép cho ngắn. Làm lâu trong một việc, người viết hay nén một ý thành cụm hai chữ rồi dùng mãi như từ có sẵn. Người đọc ở ngoài việc đó phải dịch lại mới hiểu, nên câu ngắn ấy vào đầu chậm hơn câu dài hiểu ngay. Cụm nào tự ghép thì tách thành câu có chủ ngữ và động từ, kể cả khi dài hơn. Từ riêng của một nhóm chỉ dùng khi người đọc đã dùng nó trước.
+
+  | Cụm tự ghép | Viết |
+  |---|---|
+  | chờ anh gật | chờ anh duyệt |
+  | tôi chưa đụng | tôi chưa sửa gì |
+  | khoang trái, khoang phải | cột bên trái, cột bên phải |
+  | chữ dán | nội dung để copy & paste |
+  | tôi đã tóm | tôi đã tóm tắt |
+  | xây lại nền tảng | xây dựng lại nền tảng |
+  | soạn chữ cho slide 3 | viết nội dung slide 3 |
+  | báo điều mới | thông báo |
+  | tắt món này trong hệ thống | tắt kết nối này trong hệ thống |
+
+- Tên tệp, tên sheet, tên cột đặt theo nội dung nó chứa, bằng danh từ dùng trong tài liệu công ty: "Danh sách tính năng", "Trạng thái tính năng". Không đặt theo ai dùng hay dùng để làm gì: "Làm việc", "Tổng hợp cho anh A".
+- Sửa câu người khác viết thì giữ chữ họ đã dùng. Thấy hai chữ gần nghĩa thì bỏ một, không ghép chữ mới để tránh lặp.
+- Tin nhắn ngắn theo năm điều. Một sự việc một câu, không dùng gạch ngang dài để nối hai ba sự việc. Mỗi tin tối đa 1 đến 2 emoji, không đặt emoji cuối mỗi dòng. Tin thường không có dấu chấm than. Không dùng tính từ kịch tính ("bốc lửa", "nóng bỏng", "kịch tính"): nêu sự việc, người đọc tự cảm. Không có gì để báo thì nói thẳng "Hôm nay không có việc mới", không thêm "đáng tiếc" hay emoji buồn ngủ.
 - Chữ ghi thừa vào chính sản phẩm: "(nháp 22/10)" trong tiêu đề, câu chú thích tả lại bố cục người đọc đang nhìn ("bốn khung trên là..."). Trạng thái và ngày đã nằm ở metadata với lịch sử; xoá câu đó mà không mất tin gì thì đừng viết.
 
 **Chốt ai đọc trước khi viết lại từ một nguồn có sẵn.** Hai bộ soi bắt dấu hiệu máy viết, không bắt được việc chọn sai thanh giọng (register). Một bản FINDINGS viết cho riêng Ban, xưng "em" và nói tắt, đem chép sang tài liệu cho cả đội ngũ thì câu nào cũng là tiếng Việt mà người đọc vẫn phải dịch lại. Ngày 11/11/2026 sáu trang Knowledge Base của đội NASA Space Apps lọt đúng lỗi này, Ban phải chỉ ra từng chữ. Ba việc làm trước khi gõ chữ đầu tiên:
@@ -98,7 +117,7 @@ Five reference files sit next to this one. Which to read depends on what you're 
 
 `thuat-ngu.md` decides translate-or-keep for one term with five yes/no gates in a fixed order (is it a string someone types or looks up; does the national standard have a Vietnamese word; does the trade already use one; can it be translated with an existing word; would it need a coined word), plus a back-translation test for every translation, the standard's own included; the three ways gate 2 falls short (the standard is silent, its translation fails the back-translation test, or it names one concept two ways, where the definition entry beats running text); the head-noun-first word order rule (six of six AI entries in the standard); and the position rule: Vietnamese first, English in parentheses. `bang-tu.md` is the lookup table of terms already decided, with the gate each one stopped at, and a list of the standard's translations the skill doesn't follow (`heteronomy`, `imputation`) with the reason. `agent` is "tác tử (agent)" per TCVN 13902:2023; `sandbox`, `compaction`, `front-end` stay in English. `tcvn-13902.md` is the 104-entry term table of that national standard (ISO/IEC 22989:2022 in Vietnamese), pairs and section numbers only, for any AI term the short table lacks.
 
-`tai-lieu-tieng-viet.md` is the long-form standard: write straight in Vietnamese rather than translate, 20 rules you can check by eye (diacritics, Vietnamese number format, English gloss on translated terms at first use in every section and in every heading, cadence, banned words, no invented numbers, register fixed to the reader), a heading table English to Vietnamese, one sample paragraph, and a nine-question reread. It comes from Ban's AI4Econ&Biz 2026 conference paper, whose Vietnamese text went through seven rounds of edits and one round of review.
+`tai-lieu-tieng-viet.md` is the long-form standard: write straight in Vietnamese rather than translate, 22 rules you can check by eye (diacritics, Vietnamese number format, English gloss on translated terms at first use in every section and in every heading, cadence, banned words, no invented numbers, register fixed to the reader, content chosen before wording), a heading table English to Vietnamese, one sample paragraph, and an eleven-question reread. It comes from Ban's AI4Econ&Biz 2026 conference paper, whose Vietnamese text went through seven rounds of edits and one round of review.
 
 ## Hand over the thing, not a lecture about it
 

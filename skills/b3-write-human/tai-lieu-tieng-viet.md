@@ -37,7 +37,11 @@ kiểu Anh. Nếu đã lỡ có bản Anh, viết lại từ ý, đừng dịch 
    gạch ngang dài chỉ đứng trong bảng, tiêu đề, hay làm ký hiệu ngăn cách.
 3. Số kiểu Việt: dấu phẩy thập phân, dấu chấm hàng nghìn (`0,056`; `8.431 chữ`;
    `61,5%`). Phần trăm dính số. Ngày `DD/MM/YYYY`, giờ `HH:MM`, gắn nhãn "VN"
-   nếu là giờ Việt Nam và nguồn ở múi khác.
+   nếu là giờ Việt Nam và nguồn ở múi khác. Số đo và số đếm có đơn vị viết
+   bằng chữ số: "2,5 ngày", "2 máy chủ", "3 người", không viết "hai ngày
+   rưỡi", "hai máy chủ". Người đọc bảng cần con số để cộng, và chữ số đọc
+   nhanh hơn. Chữ "một", "hai" trong cụm quen dùng ("một lần nữa", "hai bên")
+   vẫn viết bằng chữ.
 
 **Thuật ngữ**
 
@@ -124,6 +128,44 @@ kiểu Anh. Nếu đã lỡ có bản Anh, viết lại từ ý, đừng dịch 
     | phình, chăm, sa vào, nuôi sự kiện | tăng, đầu tư, tập trung quá vào, tài trợ cho sự kiện |
     | mạch sản phẩm, trần Việt Nam | sơ đồ sản phẩm, kết quả cao nhất Việt Nam từng đạt |
 
+**Chọn nội dung**
+
+21. Một ô hay một đoạn chỉ nói điều chưa có ở chỗ khác trong cùng tài liệu.
+    Thước thử: xoá câu đó đi, người đọc có mất thông tin nào không bày ở chỗ
+    khác không. Không mất thì không viết. Ba loại câu hay lọt: tổng mà người
+    đọc tự cộng được từ các số ngay bên trên, câu chỉ sang chỗ mà ô bên cạnh
+    đã chỉ, và lời kể về cách người viết làm ra bảng. Loại cuối khó thấy nhất,
+    vì lúc viết nó có vẻ giúp người đọc. Chỗ giải thích cách tính là tệp ghi
+    chú đi kèm, không phải ô bảng gửi đi.
+
+    Trước: "Số tháng đếm từ tháng 7 đến tháng 11, cộng 40 tháng người. Chi phí
+    hạ tầng tính ở dòng 1."
+
+    Sau: "Số tháng đếm từ tháng 7 đến tháng 11."
+
+    Vế "cộng 40 tháng người" bỏ vì người đọc tự cộng được. Vế "tính ở dòng 1"
+    bỏ vì cột Ghi chú cùng dòng đã nói.
+22. Báo cáo và slide cho lãnh đạo: chọn nội dung từng ô trước khi sửa câu. Lãnh
+    đạo đọc để biết việc có xong đúng hẹn không và họ cần quyết hay hỗ trợ
+    điều gì. Một ô không trả lời câu đó là nhiễu, dù câu chữ sạch. Bộ luật ở
+    trên và `humanizer` không bắt được lỗi này, nên phải tự làm bốn việc:
+
+    - Viết ô từ trắng theo ba câu hỏi: làm gì, xong khi nào, tổ chức được gì.
+      Đối chiếu nguồn sau đó, chỉ để kiểm số và tên. Sửa câu có sẵn từ ghi chú
+      nội bộ thì ô vẫn mang diễn biến và điều kiện của ghi chú đó.
+    - Mục "chưa tốt" qua hai câu hỏi: việc này có làm lệch mốc đã hứa hoặc cần
+      lãnh đạo hỗ trợ không, và báo cáo kỳ trước đã nêu chưa. Không qua một
+      câu thì bỏ ô.
+    - Mục kế hoạch phải có nguồn kế hoạch: lời người phụ trách, biên bản, bản
+      kế hoạch đã duyệt. Không lấy việc tồn của kỳ này viết lại ở thì tương
+      lai.
+    - Đọc nhãn và nội dung trên cùng một dòng. Hai bên không nói cùng một ý.
+
+    Trước: "Ký hợp đồng với đối tác thanh toán sau khi sửa 3 điều khoản và xin
+    lại giá."
+
+    Sau: "Khách thanh toán được bằng mã QR từ tháng 12."
+
 ## Tiêu đề mục chuẩn cho sản phẩm Research
 
 Khi tài liệu là tiếng Việt, dùng cột phải; không để tiêu đề tiếng Anh lẫn thân
@@ -167,7 +209,7 @@ Cùng ý đó viết theo lối máy, để nhận diện chứ không để b�
 
 ## Vòng tự đọc lại trước khi ghi
 
-Đọc lại toàn bài một lượt, trả lời chín câu, sửa xong mới ghi vào wiki hay gửi đi:
+Đọc lại toàn bài một lượt, trả lời 11 câu, sửa xong mới ghi vào wiki hay gửi đi:
 
 1. Có chữ nào thiếu dấu, số nào viết kiểu Anh (`0.5`, `1,000`) không?
 2. Có gạch ngang dài nào đang nối vế trong câu không?
@@ -182,6 +224,10 @@ Cùng ý đó viết theo lối máy, để nhận diện chứ không để b�
 8. Bỏ câu kết của từng mục đi, bài có mất gì không? Không mất thì bỏ.
 9. Ai đọc bài này? Đọc tiêu đề và câu đầu mỗi mục như người đó, có chữ nào họ
    phải dịch lại không? Có thì đổi theo luật 20.
+10. Xoá từng ô ghi chú và từng câu dẫn đi, người đọc có mất thông tin nào
+    không? Không mất thì bỏ (luật 21).
+11. Tài liệu cho lãnh đạo: mỗi ô có trả lời "xong đúng hẹn không, cần quyết
+    gì" không? Ô nào chỉ kể diễn biến thì viết lại hoặc bỏ (luật 22).
 
-Xong chín câu thì chạy cổng tự soi ở `SKILL.md`, rồi gọi skill `humanizer` soi
+Xong 11 câu thì chạy cổng tự soi ở `SKILL.md`, rồi gọi skill `humanizer` soi
 lần cuối. Ba lớp đó không thay nhau: viết đúng, tự soi, rồi mới để bộ soi dọn.
