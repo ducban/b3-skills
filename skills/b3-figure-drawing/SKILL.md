@@ -3,19 +3,20 @@ name: b3-figure-drawing
 description: |
   Draw a figure for a document — comparison, process, ranked numbers, layered
   architecture, two-variable plot, claimed-vs-verified gap, or a timeline.
-  Produces greyscale serif SVG: no colour at all, real axes, sentence legends,
-  and a built-in dark mode. Load when writing a report, wiki page, paper, or
+  Produces serif SVG in one blue ramp shared with b3-chart-drawing, real axes,
+  sentence legends, and a built-in dark mode. Load when writing a report, wiki page, paper, or
   deck that has a shape reading would lose. Not for decorative diagrams, and
   not for knowledge graphs.
 metadata:
-  version: "1.1.3"
+  version: "1.2.0"
   library: figlib.mjs
 ---
 
 # b3-figure-drawing
 
 Eight builders that take content and own every coordinate. You never hand-write
-SVG, and you never pick colours, because there are none.
+SVG, and you never pick colours: there is one blue ramp, and you only pick how
+dark.
 
 Needs Node 18+ on PATH. No dependencies, no build step.
 
@@ -66,11 +67,13 @@ and the verification disagree → `gap`.
 
 ## Style is not yours to choose
 
-- **No colour, only weight.** Five tones, darkest first: `ink` (solid fill,
-  reversed-out text — for the thing being emphasised) · `mid` · `pale`
-  (default) · `open` (outline only) · `hatch` (45° hatching).
+- **One hue, meaning carried by weight.** Five tones of the blue that
+  `b3-chart-drawing` uses, darkest first: `ink` (navy fill, reversed-out
+  text — for the thing being emphasised) · `mid` · `pale` (default) · `open`
+  (blue outline only) · `hatch` (45° blue hatching). A figure and a chart in
+  the same document match, and a black-and-white print still reads.
 - **Four categories is the ceiling.** Past that the ramp runs out. Split into
-  two figures; never invent a fifth grey, because adjacent greys stop being
+  two figures; never invent a fifth blue, because adjacent blues stop being
   distinguishable.
 - **Legends are sentences** under the figure, not a key box in the corner.
 - **Every string you pass in is prose, and `b3-write-human` owns the prose
@@ -170,4 +173,5 @@ typeface, no hue anywhere (19 distinct greys across the four files), category
 carried by fill weight plus hatching, real axes with tick labels and dashed
 reference lines, and legends written as full sentences under the figure. The
 library adds the one thing print did not need — a dark palette, because these
-figures are read on screens.
+figures are read on screens. Version 1.2.0 swapped the greys for b3-chart-drawing's
+blue ramp so the two skills look like one set; the weights are the same.

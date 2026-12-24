@@ -31,20 +31,20 @@
  *   import { bars, render } from '/workspace/agent/figures/figlib.mjs';
  *   render('/tmp/fig1-chi-phi.svg', bars({ ... }));
  *
- * ## Năm sắc độ, không phải sáu màu
+ * ## Năm sắc độ của một màu xanh, không phải sáu màu
  *
- * Bài báo không dùng màu vì bản in đen trắng vẫn phải đọc được, và vì màu làm
- * người đọc đi tìm ý nghĩa ở chỗ không có. Nên bảng ở đây là thang độ đậm chứ
- * không phải bảng màu:
+ * Chỉ có một màu: xanh, cùng thang với `b3-chart-drawing`, để hình và biểu đồ
+ * trong một tài liệu trông như cùng một bộ. Ý nghĩa vẫn nằm ở độ đậm chứ không ở
+ * sắc màu, nên in đen trắng vẫn đọc được:
  *
- *   ink    nền đậm đặc, chữ trắng — dùng cho thứ muốn nhấn
- *   mid    xám vừa
- *   pale   xám nhạt — mặc định
- *   open   chỉ có viền, ruột trong
- *   hatch  gạch chéo — nhóm thứ ba, khi ba sắc độ đã hết
+ *   ink    xanh navy đặc, chữ trắng — dùng cho thứ muốn nhấn
+ *   mid    xanh vừa
+ *   pale   xanh rất nhạt — mặc định
+ *   open   chỉ có viền xanh, ruột trong
+ *   hatch  gạch chéo xanh — nhóm thứ ba, khi ba sắc độ đã hết
  *
  * Quá bốn nhóm thì thang này hết chỗ. Lúc đó tách thành hai hình, đừng bịa thêm
- * sắc độ trung gian: hai ô xám gần nhau người đọc không phân biệt nổi.
+ * sắc độ trung gian: hai ô xanh gần nhau người đọc không phân biệt nổi.
  *
  * ## Nền sáng và nền tối
  *
@@ -59,24 +59,27 @@ const FONT = "Georgia, 'Times New Roman', 'DejaVu Serif', serif";
 
 const TONES = ['ink', 'mid', 'pale', 'open', 'hatch'];
 
+// [fill, stroke, text on the fill, small text under it]. The blues are
+// b3-chart-drawing's (chartlib.mjs b1 navy … b5 pale), so figures and charts in
+// one document look like one set.
 const LIGHT = {
-  bg: '#FFFFFF', tx: '#1A1A1A', mu: '#555555', fa: '#777777',
-  rule: '#CCCCCC', grid: '#EEEEEE', ar: '#666666', hatchLine: '#1A1A1A',
-  ink:   ['#1A1A1A', '#1A1A1A', '#FFFFFF', '#D0D0D0'],
-  mid:   ['#D9D9D9', '#1A1A1A', '#1A1A1A', '#555555'],
-  pale:  ['#F2F2F2', '#1A1A1A', '#1A1A1A', '#555555'],
-  open:  ['#FFFFFF', '#1A1A1A', '#1A1A1A', '#555555'],
-  hatch: ['#FFFFFF', '#1A1A1A', '#1A1A1A', '#555555'],
+  bg: '#FFFFFF', tx: '#16181C', mu: '#5A5F66', fa: '#8A9099',
+  rule: '#C9CDD2', grid: '#ECEEF1', ar: '#5A5F66', hatchLine: '#1F4E9C',
+  ink:   ['#0B2A5B', '#0B2A5B', '#FFFFFF', '#C7DCF7'],
+  mid:   ['#86B2EC', '#1F4E9C', '#0F1A2E', '#2A3B57'],
+  pale:  ['#E4EEFB', '#1F4E9C', '#0F1A2E', '#2A3B57'],
+  open:  ['#FFFFFF', '#1F4E9C', '#16181C', '#5A5F66'],
+  hatch: ['#FFFFFF', '#1F4E9C', '#16181C', '#5A5F66'],
 };
 
 const DARK = {
-  bg: '#17181A', tx: '#E8EAED', mu: '#A8ACB1', fa: '#8A8F94',
-  rule: '#4A4D51', grid: '#26282B', ar: '#8A8F94', hatchLine: '#C8CBCF',
-  ink:   ['#E8EAED', '#E8EAED', '#17181A', '#3A3D41'],
-  mid:   ['#4A4D51', '#C8CBCF', '#F0F1F3', '#C3C7CB'],
-  pale:  ['#2A2C2F', '#C8CBCF', '#F0F1F3', '#B0B4B8'],
-  open:  ['#17181A', '#C8CBCF', '#F0F1F3', '#A8ACB1'],
-  hatch: ['#17181A', '#C8CBCF', '#F0F1F3', '#A8ACB1'],
+  bg: '#14161A', tx: '#E8EAED', mu: '#A8ACB1', fa: '#7F858C',
+  rule: '#3E4248', grid: '#24272B', ar: '#8A8F94', hatchLine: '#9FC0F1',
+  ink:   ['#DCE8FB', '#DCE8FB', '#0E1116', '#33609F'],
+  mid:   ['#33609F', '#9FC0F1', '#F0F3F8', '#C7D6EE'],
+  pale:  ['#1A2A44', '#9FC0F1', '#F0F3F8', '#B0BED3'],
+  open:  ['#14161A', '#9FC0F1', '#F0F3F8', '#A8ACB1'],
+  hatch: ['#14161A', '#9FC0F1', '#F0F3F8', '#A8ACB1'],
 };
 
 function vars(p) {
