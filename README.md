@@ -13,6 +13,7 @@ b3-skills/
 |---|---|
 | `b3-write-human` | Chặn văn AI ngay lúc viết bản nháp đầu. Cấm khoảng 60 từ business, ép nhịp câu lệch, giữ nguyên lệnh và placeholder, bắt tự soi trước khi xuất. Tiếng Việt có năm tệp tra riêng. Bổ trợ cho [`humanizer`](https://github.com/blader/humanizer), vốn chỉ dọn text đã có. |
 | `b3-figure-drawing` | Tám khuôn vẽ hình cho tài liệu bằng `figlib.mjs`: so sánh, quy trình, dãy số, kiến trúc nhiều tầng, đồ thị hai biến, chênh lệch lời khai với số kiểm chứng, mốc thời gian, ma trận kiểu SWOT. SVG thang xám, trục thật, tự đổi theo nền sáng tối. Chữ trong hình theo luật của `b3-write-human`. |
+| `b3-chart-drawing` | Tách ra từ `b3-figure-drawing`, chuyên vẽ biểu đồ khảo sát kiểu exhibit trong báo cáo: thanh trên nền xám, thanh chồng và thanh 100%, thang giảm↔tăng có ô "Don't know" tách riêng, cột đôi, lưới panel nhỏ, heatmap, dot plot, đường xu hướng kèm cột chồng. Chín builder trong `chartlib.mjs`, một thang xanh, tự đổi theo nền sáng tối. Có tiêu đề nêu kết luận, đơn vị, chú thích, nguồn. |
 | `b3-code-review` | Một vòng review chỉ ghi thêm vào `CODE-REVIEW.md`: mặc định chỉ xem phần diff từ commit của lần review trước (`full` thì xem cả repo), chỉ đọc entry cuối chứ không đọc lại cả log, đối chiếu từng lỗi còn mở, ghi lỗi mới theo mức nặng kèm `file:line`. Không sửa code. Chuyển từ Procedure CLI sang ngày 13/11/2026, tên cũ `b3awesome-code-review`. |
 | `b3-code-fix` | Sửa các lỗi còn mở trong `CODE-REVIEW.md` rồi ghi thêm vào `CODE-FIXED.md`. Chọn được một phần: `#1 #8`, `high`, `status-line`. Việc xóa file hay đổi hành vi thì hỏi trước. Không review. Tên cũ `b3awesome-code-fix`. |
 
@@ -94,7 +95,7 @@ npx skills add ducban/b3-skills -g
 
 Chỉ lấy vài skill thì thêm `--skill`, ví dụ `--skill b3-code-review --skill b3-code-fix`. Procedure CLI cài hai skill code theo cách này vào từng project, không có `-g`.
 
-CLI tìm thấy cả bốn skill trong `skills/`, **chép** chúng về `~/.agents/skills/`, rồi tùy agent mà đọc thẳng hay link vào:
+CLI tìm thấy cả năm skill trong `skills/`, **chép** chúng về `~/.agents/skills/`, rồi tùy agent mà đọc thẳng hay link vào:
 
 ```
 ~/.agents/skills/b3-write-human/        ← bản chép, không phải symlink vào repo

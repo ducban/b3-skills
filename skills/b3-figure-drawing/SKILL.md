@@ -36,6 +36,10 @@ restates the paragraph above it just takes up room.
 | Points in time | `timeline` | a roadmap by week, product generations, historical eras |
 | Grid of lists | `matrix` | SWOT, a 2×2 matrix, pros and cons — each cell is its own bullet list |
 
+Survey data (shares of respondents, 100% splits, groups compared across
+categories) goes to `b3-chart-drawing` instead: it has the stacked, diverging
+and grouped charts this library leaves out, and a blue scale they need.
+
 Two to four figures per document is the working ceiling. More than that is a
 sign of drawing to fill a quota.
 
