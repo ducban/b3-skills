@@ -36,88 +36,16 @@
  * Every tone declares its fill and the text colour that reads on it, as CSS
  * custom properties with a `prefers-color-scheme: dark` block. In the dark
  * palette the ramp flips so "darkest" still means "most contrast with the page".
+ * The values, the fonts and the page frame are in ./house.mjs, shared with
+ * b3-figure-drawing's figlib.mjs.
  */
-import { writeFileSync, mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { CHART_TONES as TONES, esc, r, num, tickValues, vnum, wrap, tw, wrapPx, T, svg, PAD, page as housePage, render } from './house.mjs';
 
-const SERIF = "Georgia, 'Times New Roman', 'DejaVu Serif', serif";
-const SANS = "'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif";
+export { TONES, vnum, wrap, svg, render };
 
-export const TONES = ['b1', 'b2', 'b3', 'b4', 'b5', 'c1', 'c2', 'c3', 'g1', 'g2'];
-
-// [fill, text on that fill]
-const LIGHT = {
-  bg: '#FFFFFF', tx: '#16181C', mu: '#5A5F66', fa: '#8A9099', rule: '#C9CDD2', grid: '#ECEEF1', track: '#EDEFF2',
-  b1: ['#0B2A5B', '#FFFFFF'], b2: ['#1F4E9C', '#FFFFFF'], b3: ['#3F7FD6', '#FFFFFF'],
-  b4: ['#86B2EC', '#0F1A2E'], b5: ['#C7DCF7', '#0F1A2E'],
-  c1: ['#0A7FA6', '#FFFFFF'], c2: ['#2BB3DE', '#0F1A2E'], c3: ['#A4DEF1', '#0F1A2E'],
-  g1: ['#E3E5E8', '#16181C'], g2: ['#6E7278', '#FFFFFF'],
-};
-
-const DARK = {
-  bg: '#14161A', tx: '#E8EAED', mu: '#A8ACB1', fa: '#7F858C', rule: '#3E4248', grid: '#24272B', track: '#23262A',
-  b1: ['#DCE8FB', '#0E1116'], b2: ['#9FC0F1', '#0E1116'], b3: ['#5D93E3', '#0E1116'],
-  b4: ['#33609F', '#F0F3F8'], b5: ['#1F3A63', '#F0F3F8'],
-  c1: ['#8EE0F7', '#0E1116'], c2: ['#33B5DE', '#0E1116'], c3: ['#1A5E77', '#F0F3F8'],
-  g1: ['#34373C', '#E8EAED'], g2: ['#9AA0A8', '#0E1116'],
-};
-
-function vars(p) {
-  const out = ['bg', 'tx', 'mu', 'fa', 'rule', 'grid', 'track'].map((k) => `--${k}:${p[k]}`);
-  for (const k of TONES) out.push(`--${k}:${p[k][0]}`, `--${k}-t:${p[k][1]}`);
-  return out.join(';');
-}
-
-const STYLE = `<style>svg{${vars(LIGHT)}}@media (prefers-color-scheme:dark){svg{${vars(DARK)}}}</style>`;
-
-const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const r = (n) => Math.round(n * 10) / 10;
 const tone = (k, dflt = 'b3') => (TONES.includes(k) ? k : dflt);
 
-/** Vietnamese number: decimal comma, no trailing `.0`. */
-export function vnum(n, digits) {
-  const d = digits ?? (Number.isInteger(n) ? 0 : String(n).split('.')[1]?.length ?? 1);
-  return n.toFixed(Math.min(d, 4)).replace('.', ',');
-}
-
-/** Split a string into lines of at most `max` characters. */
-export function wrap(s, max) {
-  const lines = [];
-  let cur = '';
-  // A slash is a break point too ("Personal/individual"), and it stays on the line it ends.
-  const words = String(s).split(/\s+/).flatMap((w) => w.split(/(?<=\/)/).map((p, i, a) => (i < a.length - 1 ? p + '\u0000' : p)));
-  for (const w of words) {
-    if (!w) continue;
-    const glue = cur.endsWith('\u0000') ? '' : ' ';
-    if (cur && (cur + glue + w).replace(/\u0000/g, '').length > max) {
-      lines.push(cur);
-      cur = w;
-    } else cur = cur ? cur + glue + w : w;
-  }
-  if (cur) lines.push(cur);
-  return lines.length ? lines.map((l) => l.replace(/\u0000/g, '')) : [''];
-}
-
 /* ─────────────────────────────── primitives ─────────────────────────────── */
-
-// Width estimates. No font metrics in Node, so these err wide: a label that is
-// estimated too wide gets moved outside its bar, one estimated too narrow spills.
-const tw = (s, size, serif = false) => String(s).length * size * (serif ? 0.5 : 0.56);
-const wrapPx = (s, px, size, serif = false) => wrap(s, Math.max(4, Math.floor(px / (size * (serif ? 0.5 : 0.56)))));
-
-/**
- * One line of text. Colour always goes in `fill` as a CSS variable; no classes,
- * so nothing in <style> can override a fill set on the element.
- */
-function T(x, y, s, o = {}) {
-  const fill = o.fill ?? 'var(--tx)';
-  const tr = o.rotate ? ` transform='rotate(${o.rotate} ${r(x)} ${r(y)})'` : '';
-  const ff = o.serif ? ` font-family="${SERIF}"` : '';
-  return (
-    `<text x='${r(x)}' y='${r(y)}' text-anchor='${o.anchor ?? 'start'}' font-size='${o.size ?? 12}' ` +
-    `font-weight='${o.weight ?? 400}' fill='${fill}'${ff}${tr}>${esc(s)}</text>`
-  );
-}
 
 const rect = (x, y, w, h, fill, extra = '') =>
   w > 0 && h > 0 ? `<rect x='${r(x)}' y='${r(y)}' width='${r(w)}' height='${r(h)}' fill='${fill}'${extra}/>` : '';
@@ -137,13 +65,6 @@ function lines(x, y, ls, o = {}) {
   return out;
 }
 
-export function svg(w, h, body) {
-  return (
-    `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${r(w)} ${r(h)}' width='${r(w)}' height='${r(h)}' font-family="${SANS}">` +
-    STYLE + rect(0, 0, w, h, 'var(--bg)') + body + `</svg>`
-  );
-}
-
 function numFmt({ locale, digits, suffix = '' } = {}) {
   return (v) => (locale === 'vi' ? vnum(v, digits) : digits != null ? v.toFixed(digits) : String(v)) + suffix;
 }
@@ -156,75 +77,11 @@ function segLabel(x, y, w, h, s, k, size = 11) {
 
 /* ─────────────────────────────── page frame ─────────────────────────────── */
 
-const PAD = 24;
-
-/** Swatch row, wrapping. `dots` draws circles (for dot plots). Returns { body, h }. */
-function legendRow(items, x0, y0, maxW, dots = false) {
-  if (!items?.length) return { body: '', h: 0 };
-  let x = x0;
-  let y = y0;
-  let b = '';
-  for (const it of items) {
-    const w = 18 + tw(it.name, 11.5) + 16;
-    if (x > x0 && x + w > x0 + maxW) {
-      x = x0;
-      y += 18;
-    }
-    const k = tone(it.tone);
-    b += dots
-      ? `<circle cx='${r(x + 6)}' cy='${r(y - 4)}' r='5.5' fill='var(--${k})'/>`
-      : rect(x, y - 10, 12, 12, `var(--${k})`);
-    b += T(x + 18, y, it.name, { size: 11.5, fill: 'var(--mu)' });
-    x += w;
-  }
-  return { body: b, h: y - y0 + 18 };
-}
-
-/**
- * Header, body, footer. `draw(top)` returns { body, h }; the page is sized
- * around it.
- */
+/** house.mjs's page, with the "Exhibit N" label and legend tones resolved. */
 function page(o, W, draw, { legend, dots = false } = {}) {
-  let b = '';
-  let y = PAD;
-  if (o.exhibit != null) {
-    y += 10;
-    b += T(PAD, y, `Exhibit ${o.exhibit}`, { size: 11.5, fill: 'var(--mu)' });
-    y += 14;
-  }
-  if (o.title) {
-    for (const l of wrapPx(o.title, W - 2 * PAD, 20, true)) {
-      y += 24;
-      b += T(PAD, y, l, { size: 20, weight: 700, serif: true });
-    }
-    y += 8;
-  }
-  if (o.subtitle || o.unit) {
-    const sub = [o.subtitle, o.unit].filter(Boolean).join(', ');
-    const ls = wrapPx(sub, W - 2 * PAD, 12.5);
-    for (const l of ls) {
-      y += 17;
-      b += T(PAD, y, l, { size: 12.5, weight: 700 });
-    }
-    y += 4;
-  }
-  const lg = legendRow(legend, PAD, y + 18, W - 2 * PAD, dots);
-  if (lg.h) {
-    b += lg.body;
-    y += lg.h + 8;
-  }
-  y += 12;
-  const body = draw(y);
-  b += body.body;
-  y += body.h + 14;
-  const foot = [...(o.notes ?? []), ...(o.source ? [`Source: ${o.source}`] : [])];
-  for (const n of foot) {
-    for (const l of wrapPx(n, W - 2 * PAD, 10)) {
-      y += 13;
-      b += T(PAD, y, l, { size: 10, fill: 'var(--mu)' });
-    }
-  }
-  return svg(W, y + PAD, b);
+  const label = o.exhibit != null ? `${o.locale === 'vi' ? 'Hình' : 'Exhibit'} ${o.exhibit}` : null;
+  const items = legend?.map((it) => ({ name: it.name, fill: `var(--${tone(it.tone)})` }));
+  return housePage({ ...o, label }, W, draw, { legend: items, dots });
 }
 
 const labelColumn = (labels, size, cap) =>
@@ -627,7 +484,7 @@ export function groupColumns(o = {}) {
 }
 
 function groupPanels(o, W, f, nS) {
-  const per = o.perRow ?? 7;
+  const per = Math.round(num(o.perRow, 7, 1, 24));
   const pw = (W - 2 * PAD) / per;
   const max = o.max ?? Math.max(...o.panels.flatMap((p) => p.values)) * 1.08;
   const plotH = o.plotHeight ?? 130;
@@ -786,8 +643,7 @@ export function dotRows(o = {}) {
   const X = (v) => px0 + ((v - min) / (max - min)) * plotW;
   return page(o, W, (top) => {
     let b = '';
-    const ticks = [];
-    for (let v = min; v <= max + 1e-9; v += step) ticks.push(v);
+    const ticks = tickValues(min, max, step);
     const axis = (y) => ticks.map((v) => T(X(v), y, String(v), { size: 10.5, anchor: 'middle', fill: 'var(--fa)' })).join('');
     b += axis(top + 10);
     let y = top + 18;
@@ -857,7 +713,7 @@ export function lineWithStack(o = {}) {
     const X = (x) => ax0 + 8 + ((x - xmin) / (xmax - xmin)) * (ax1 - ax0 - 16);
     const ymax = L.max ?? 100;
     const Y = (v) => base - (v / ymax) * plotH;
-    for (let v = 0; v <= ymax; v += L.step ?? 20) {
+    for (const v of tickValues(0, ymax, L.step ?? 20)) {
       b += line(ax0, Y(v), ax1, Y(v), 'var(--grid)');
       b += T(ax0 - 6, Y(v) + 4, f(v), { size: 10.5, anchor: 'end', fill: 'var(--fa)' });
     }
@@ -884,11 +740,4 @@ export function lineWithStack(o = {}) {
     b += line(PAD + leftW + 8, tTop, PAD + leftW + 8, base + 20, 'var(--rule)');
     return { body: b, h: base - top + 24 };
   });
-}
-
-/** Write an SVG to `path`, making the folder. Returns the path. */
-export function render(path, content) {
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, content);
-  return path;
 }

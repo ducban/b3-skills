@@ -52,94 +52,16 @@
  * lật thang độ. Một file chạy được cả hai chế độ. Bài báo tô thẳng nền trắng vì
  * vẽ cho giấy in; web Research và Memex đều có nền tối nên ở đây phải khai biến.
  */
-import { writeFileSync, mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { FIGURE_TONES as TONES, r, num, tickValues, vnum, wrap, T, svg, page, render } from './house.mjs';
 
-const FONT = "Georgia, 'Times New Roman', 'DejaVu Serif', serif";
-
-const TONES = ['ink', 'mid', 'pale', 'open', 'hatch'];
-
-// [fill, stroke, text on the fill, small text under it]. The blues are
-// b3-chart-drawing's (chartlib.mjs b1 navy … b5 pale), so figures and charts in
-// one document look like one set.
-const LIGHT = {
-  bg: '#FFFFFF', tx: '#16181C', mu: '#5A5F66', fa: '#8A9099',
-  rule: '#C9CDD2', grid: '#ECEEF1', ar: '#5A5F66', hatchLine: '#1F4E9C',
-  ink:   ['#0B2A5B', '#0B2A5B', '#FFFFFF', '#C7DCF7'],
-  mid:   ['#86B2EC', '#1F4E9C', '#0F1A2E', '#2A3B57'],
-  pale:  ['#E4EEFB', '#1F4E9C', '#0F1A2E', '#2A3B57'],
-  open:  ['#FFFFFF', '#1F4E9C', '#16181C', '#5A5F66'],
-  hatch: ['#FFFFFF', '#1F4E9C', '#16181C', '#5A5F66'],
-};
-
-const DARK = {
-  bg: '#14161A', tx: '#E8EAED', mu: '#A8ACB1', fa: '#7F858C',
-  rule: '#3E4248', grid: '#24272B', ar: '#8A8F94', hatchLine: '#9FC0F1',
-  ink:   ['#DCE8FB', '#DCE8FB', '#0E1116', '#33609F'],
-  mid:   ['#33609F', '#9FC0F1', '#F0F3F8', '#C7D6EE'],
-  pale:  ['#1A2A44', '#9FC0F1', '#F0F3F8', '#B0BED3'],
-  open:  ['#14161A', '#9FC0F1', '#F0F3F8', '#A8ACB1'],
-  hatch: ['#14161A', '#9FC0F1', '#F0F3F8', '#A8ACB1'],
-};
-
-function vars(p) {
-  const out = [
-    `--bg:${p.bg}`, `--tx:${p.tx}`, `--mu:${p.mu}`, `--fa:${p.fa}`,
-    `--rule:${p.rule}`, `--grid:${p.grid}`, `--ar:${p.ar}`, `--hl:${p.hatchLine}`,
-  ];
-  for (const k of TONES) {
-    const [f, s, t, u] = p[k];
-    out.push(`--${k}-f:${f}`, `--${k}-s:${s}`, `--${k}-t:${t}`, `--${k}-u:${u}`);
-  }
-  return out.join(';');
-}
-
-const STYLE =
-  `<style>svg{${vars(LIGHT)}}` +
-  `@media (prefers-color-scheme:dark){svg{${vars(DARK)}}}` +
-  `.bg{fill:var(--bg)}.tx{fill:var(--tx)}.mu{fill:var(--mu)}.fa{fill:var(--fa)}` +
-  `</style>`;
-
-const DEFS =
-  `<defs>` +
-  `<marker id='ah' viewBox='0 0 10 10' refX='8' refY='5' markerWidth='7' markerHeight='7' ` +
-  `orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='var(--ar)'/></marker>` +
-  `<pattern id='hx' patternUnits='userSpaceOnUse' width='7' height='7' patternTransform='rotate(45)'>` +
-  `<rect width='7' height='7' fill='var(--bg)'/>` +
-  `<line x1='0' y1='0' x2='0' y2='7' stroke='var(--hl)' stroke-width='1.5'/>` +
-  `</pattern>` +
-  `</defs>`;
-
-const esc = (s) =>
-  String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+export { vnum, wrap, svg, render };
 
 const tone = (k) => (TONES.includes(k) ? k : 'pale');
-const r = (n) => Math.round(n * 10) / 10;
-
-/** Số theo lối Việt: dấu phẩy thập phân, không đuôi `.0` thừa. */
-export function vnum(n, digits) {
-  const d = digits ?? (Number.isInteger(n) ? 0 : String(n).split('.')[1]?.length ?? 1);
-  return n.toFixed(Math.min(d, 4)).replace('.', ',');
-}
 
 /* ─────────────────────────── nguyên liệu chung ─────────────────────────── */
 
-/** Cắt chuỗi thành các dòng không quá `max` ký tự. */
-export function wrap(s, max) {
-  const lines = [];
-  let cur = '';
-  for (const w of String(s).split(/\s+/)) {
-    if (!w) continue;
-    if (cur && (cur + ' ' + w).length > max) {
-      lines.push(cur);
-      cur = w;
-    } else cur = cur ? cur + ' ' + w : w;
-  }
-  if (cur) lines.push(cur);
-  return lines.length ? lines : [''];
-}
-
-const charsFor = (w, size) => Math.max(6, Math.floor(w / (size * 0.5)));
+// Labels are sans now (house.mjs), about 0.56 em a character.
+const charsFor = (w, size) => Math.max(6, Math.floor(w / (size * 0.56)));
 
 function boxHeight(item, w, ts) {
   const t = wrap(item.title ?? item, charsFor(w - 20, ts)).length;
@@ -148,22 +70,11 @@ function boxHeight(item, w, ts) {
 }
 
 /**
- * Một dòng chữ.
- *
- * Khai màu bằng `fill` thì KHÔNG gắn class. Quy tắc CSS trong `<style>` thắng
- * thuộc tính `fill=` viết thẳng trên thẻ, nên gắn cả hai thì màu khai riêng bị
- * nuốt — chữ trắng trên ô đen hoá ra đen trên đen, mất hẳn.
+ * Một dòng chữ, căn giữa trừ khi khai `anchor`. `cls` ('tx', 'mu', 'fa') chọn
+ * màu chữ; `fill` khai thẳng một biến màu, ví dụ chữ trên nền một sắc độ.
  */
-function text(x, y, s, o = {}) {
-  const paint = o.fill ? ` fill='${o.fill}'` : ` class='${o.cls ?? 'tx'}'`;
-  const st = o.style ? ` font-style='${o.style}'` : '';
-  const a = o.anchor ?? 'middle';
-  const tr = o.rotate ? ` transform='rotate(${o.rotate} ${r(x)} ${r(y)})'` : '';
-  return (
-    `<text x='${r(x)}' y='${r(y)}' text-anchor='${a}' font-size='${o.size ?? 13}' ` +
-    `font-weight='${o.weight ?? 400}'${paint}${st}${tr}>${esc(s)}</text>`
-  );
-}
+const text = (x, y, s, o = {}) =>
+  T(x, y, s, { ...o, anchor: o.anchor ?? 'middle', size: o.size ?? 13, fill: o.fill ?? `var(--${o.cls ?? 'tx'})` });
 
 const fillOf = (k) => (k === 'hatch' ? 'url(#hx)' : `var(--${k}-f)`);
 
@@ -176,8 +87,8 @@ export function box(x, y, w, h, kind, title, sub, opts = {}) {
   const blockH = lines.length * (ts + 5) + subs.length * 15;
   let ty = y + h / 2 - blockH / 2 + ts;
   let out =
-    `<rect x='${r(x)}' y='${r(y)}' width='${r(w)}' height='${r(h)}' rx='${opts.rx ?? 8}' ` +
-    `fill='${fillOf(k)}' stroke='var(--${k}-s)' stroke-width='${opts.sw ?? 1.4}'/>`;
+    `<rect x='${r(x)}' y='${r(y)}' width='${r(w)}' height='${r(h)}' rx='${num(opts.rx, 8, 0, 40)}' ` +
+    `fill='${fillOf(k)}' stroke='var(--${k}-s)' stroke-width='${num(opts.sw, 1.4, 0, 8)}'/>`;
   for (const ln of lines) {
     out += text(x + w / 2, ty, ln, { size: ts, weight: 700, fill: `var(--${k}-t)` });
     ty += ts + 5;
@@ -202,51 +113,26 @@ function edge(cx, cy, w, h, dx, dy) {
   return [cx + dx * t, cy + dy * t];
 }
 
-export function svg(w, h, body) {
-  return (
-    `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${r(w)} ${r(h)}' ` +
-    `width='${r(w)}' height='${r(h)}' font-family="${FONT}">` +
-    STYLE + DEFS +
-    `<rect x='0' y='0' width='${r(w)}' height='${r(h)}' class='bg'/>` +
-    body + `</svg>`
-  );
-}
-
 /**
- * Chú giải viết thành câu, xếp dọc dưới hình.
- *
- * Bài báo không dùng ô ký hiệu bé tí bên phải: mỗi sắc độ được giải thích bằng
- * một câu, đặt dưới hình, đọc như đọc văn. Trả về `{ body, height }`.
+ * Khung chung với b3-chart-drawing (house.mjs): nhãn "Figure N" nhỏ, tiêu đề
+ * serif căn trái, phụ đề đậm, một hàng chú giải, thân hình, rồi ghi chú và
+ * nguồn. Các khuôn vẽ thân hình như thể tiêu đề kết thúc ở `base`; khung dời cả
+ * thân xuống dưới phần đầu thật.
  */
-function legendBlock(items, W, y0) {
-  if (!items?.length) return { body: '', height: 0 };
-  let b = '';
-  let y = y0;
-  for (const it of items) {
+function frame(W, o, bodyTop, body, bodyH) {
+  const base = o.title ? 62 : 26;
+  const label = o.figure != null ? `${o.locale === 'vi' ? 'Hình' : 'Figure'} ${o.figure}` : null;
+  const notes = [...(o.note ? [o.note] : []), ...(o.notes ?? [])];
+  const legend = o.legend?.map((it) => {
     const k = tone(it.tone);
-    b += `<rect x='${r(W / 2 - 190)}' y='${r(y - 11)}' width='16' height='13' rx='2' ` +
-      `fill='${fillOf(k)}' stroke='var(--${k}-s)' stroke-width='1.3'/>`;
-    b += text(W / 2 - 166, y, it.text, { size: 12.5, cls: 'mu', anchor: 'start' });
-    y += 21;
-  }
-  return { body: b, height: items.length * 21 };
-}
-
-/** Tiêu đề trên, chú giải và ghi chú dưới — dùng chung cho cả năm khuôn. */
-function frame(W, { title, note, legend }, bodyTop, body, bodyH) {
-  let b = title ? text(W / 2, 38, title, { size: 18, weight: 700 }) : '';
-  b += body;
-  let H = bodyTop + bodyH + 20;
-  const lg = legendBlock(legend, W, H + 4);
-  if (lg.height) {
-    b += lg.body;
-    H += lg.height + 8;
-  }
-  if (note) {
-    H += 24;
-    b += text(W / 2, H - 14, note, { size: 12.5, cls: 'mu', style: 'italic' });
-  }
-  return svg(W, H, b);
+    return { name: it.text ?? it.name, fill: fillOf(k), stroke: `var(--${k}-s)` };
+  });
+  const head = { label, title: o.title, subtitle: o.subtitle, notes, source: o.source, locale: o.locale };
+  return page(head, W, (top) => {
+    // 8 px more, so an axis note drawn above `base` clears the legend row.
+    const dy = top + 8 - base;
+    return { body: `<g transform='translate(0 ${r(dy)})'>${body}</g>`, h: bodyTop - base + bodyH + 8 };
+  }, { legend });
 }
 
 /* ─────────────────────────── khuôn 1 — so sánh ─────────────────────────── */
@@ -268,7 +154,8 @@ function frame(W, { title, note, legend }, bodyTop, body, bodyH) {
  * `arrows: true` đòi các cột có số dòng bằng nhau. Lệch thì hàm ném lỗi ngay chứ
  * không lặng lẽ vẽ ra một hình sai.
  */
-export function compare({ title, umbrella, columns, arrows = false, note, legend } = {}) {
+export function compare(o = {}) {
+  const { title, umbrella, columns, arrows = false, note, legend } = o;
   if (!Array.isArray(columns) || columns.length < 2 || columns.length > 3)
     throw new Error('compare: cần 2 hoặc 3 cột');
   const norm = columns.map((c) => ({
@@ -323,7 +210,7 @@ export function compare({ title, umbrella, columns, arrows = false, note, legend
         b += arrow(xs[i] + colW + 4, y + itemH / 2, xs[i + 1] - 4, y + itemH / 2);
   }
 
-  return frame(W, { title, note, legend }, rowsTop, b, rows * pitch - 10);
+  return frame(W, o, rowsTop, b, rows * pitch - 10);
 }
 
 /* ──────────────────── khuôn 2 — chuỗi bước hoặc vòng lặp ──────────────────── */
@@ -340,7 +227,8 @@ export function compare({ title, umbrella, columns, arrows = false, note, legend
  * Không có `loop` thì từ 4 bước trở xuống xếp ngang, nhiều hơn xếp dọc — nhãn
  * tiếng Việt dài, ép ngang bảy bước thì chữ nát.
  */
-export function flow({ title, steps, loop = false, note, legend } = {}) {
+export function flow(o = {}) {
+  const { title, steps, loop = false, note, legend } = o;
   const ns = (steps ?? []).map((s) => (typeof s === 'string' ? { title: s } : s));
   if (ns.length < 2) throw new Error('flow: cần ít nhất 2 bước');
   const top = title ? 62 : 26;
@@ -375,7 +263,7 @@ export function flow({ title, steps, loop = false, note, legend } = {}) {
         titleSize: 13.5,
       });
 
-    return frame(W, { title, note, legend }, top, b, H - 40);
+    return frame(W, o, top, b, H - 40);
   }
 
   if (ns.length <= 4) {
@@ -389,7 +277,7 @@ export function flow({ title, steps, loop = false, note, legend } = {}) {
       b += box(x, top, bw, bh, s.tone ?? 'pale', s.title, s.sub, { titleSize: 14 });
       if (i) b += arrow(x - gap + 4, top + bh / 2, x - 4, top + bh / 2);
     });
-    return frame(W, { title, note, legend }, top, b, bh);
+    return frame(W, o, top, b, bh);
   }
 
   const bw = 420;
@@ -402,7 +290,7 @@ export function flow({ title, steps, loop = false, note, legend } = {}) {
     b += box(40, y, bw, bh, s.tone ?? 'pale', s.title, s.sub, { titleSize: 14 });
     if (i) b += arrow(W / 2, y - gap + 4, W / 2, y - 4);
   });
-  return frame(W, { title, note, legend }, top, b, ns.length * (bh + gap) - gap);
+  return frame(W, o, top, b, ns.length * (bh + gap) - gap);
 }
 
 /* ─────────────────────── khuôn 3 — cột ngang có trục ─────────────────────── */
@@ -423,7 +311,7 @@ const stepDigits = (step) => {
 function ticks(min, max, step) {
   const d = stepDigits(step);
   const out = [];
-  for (let i = 0; min + i * step <= max + 1e-9; i++) out.push(Number((min + i * step).toFixed(d + 2)));
+  for (const v of tickValues(min, max, step)) out.push(Number(v.toFixed(d + 2)));
   return out.map((v) => ({ v, label: vnum(v, d) }));
 }
 
@@ -452,7 +340,8 @@ function niceStep(max) {
  * Số in ngay cạnh cột, đậm khi sắc độ là `ink` hoặc `hatch` — hai nhóm được
  * nhấn. Trục có vạch chia nên so độ dài dễ hơn là đọc từng con số.
  */
-export function bars({ title, axisNote, unit = '', series, threshold, note, legend, max: maxIn } = {}) {
+export function bars(o = {}) {
+  const { title, axisNote, unit = '', series, threshold, note, legend, max: maxIn } = o;
   const rows = (series ?? []).map((s) => ({
     label: s.label ?? '',
     value: Number(s.value ?? 0),
@@ -516,7 +405,7 @@ export function bars({ title, axisNote, unit = '', series, threshold, note, lege
 
   b += `<line x1='${r(x0)}' y1='${r(axisY)}' x2='${r(px(max))}' y2='${r(axisY)}' stroke='var(--rule)' stroke-width='1'/>`;
 
-  return frame(W, { title, note, legend }, top, b, plotH + 34);
+  return frame(W, o, top, b, plotH + 34);
 }
 
 /* ─────────────────────── khuôn 4 — khung nhiều tầng ─────────────────────── */
@@ -538,7 +427,8 @@ export function bars({ title, axisNote, unit = '', series, threshold, note, lege
  * `compare` và `flow` không làm được: ô lồng trong ô, và một đường cắt ngang cả
  * hình mang nhãn riêng.
  */
-export function layers({ title, layers: ls, boundary, note, legend } = {}) {
+export function layers(o = {}) {
+  const { title, layers: ls, boundary, note, legend } = o;
   const norm = (ls ?? []).map((l) => ({
     head: l.head ?? '',
     sub: l.sub ?? null,
@@ -599,7 +489,7 @@ export function layers({ title, layers: ls, boundary, note, legend } = {}) {
     }
   });
 
-  return frame(W, { title, note, legend }, top, b, y - top);
+  return frame(W, o, top, b, y - top);
 }
 
 /* ───────────────────────── khuôn 5 — đồ thị đường ───────────────────────── */
@@ -620,7 +510,8 @@ export function layers({ title, layers: ls, boundary, note, legend } = {}) {
  * `points` là danh sách toạ độ đã tính sẵn, không phải công thức — đồ thị đường
  * thẳng chỉ cần hai điểm, đường cong thì lấy mẫu chừng 20 điểm là đủ mượt.
  */
-export function plot({ title, axisNote, x, y, lines = [], marks = [], hlines = [], vlines = [], note, legend } = {}) {
+export function plot(o = {}) {
+  const { title, axisNote, x, y, lines = [], marks = [], hlines = [], vlines = [], note, legend } = o;
   const ax = { min: 0, max: 1, step: 0.2, label: '', ...(x ?? {}) };
   const ay = { min: 0, max: 100, step: 25, label: '', ...(y ?? {}) };
 
@@ -672,7 +563,7 @@ export function plot({ title, axisNote, x, y, lines = [], marks = [], hlines = [
   for (const ln of lines) {
     const k = tone(ln.tone ?? 'mid');
     const d = ln.points.map((p, i) => `${i ? 'L' : 'M'}${r(X(p[0]))},${r(Y(p[1]))}`).join(' ');
-    b += `<path d='${d}' fill='none' stroke='var(--${k}-s)' stroke-width='${ln.width ?? 2.6}'` +
+    b += `<path d='${d}' fill='none' stroke='var(--${k}-s)' stroke-width='${num(ln.width, 2.6, 0.5, 12)}'` +
       `${ln.dash ? " stroke-dasharray='8 5'" : ''}/>`;
     if (ln.label) {
       // Nhãn đặt ở giữa ĐƯỜNG, không phải ở phần tử giữa của mảng: đường thẳng
@@ -701,7 +592,7 @@ export function plot({ title, axisNote, x, y, lines = [], marks = [], hlines = [
       });
   }
 
-  return frame(W, { title, note, legend }, top, b, plotH + 62);
+  return frame(W, o, top, b, plotH + 62);
 }
 
 /* ─────────────────── khuôn 6 — một số đo hai lần (tạ đôi) ─────────────────── */
@@ -739,7 +630,8 @@ export function plot({ title, axisNote, x, y, lines = [], marks = [], hlines = [
  * để cắt trục, nhưng cắt trục là làm khoảng chênh trông to hơn thực; chỉ cắt khi
  * có lý do và nói rõ trong `note`.
  */
-export function gap({ title, axisNote, unit = '', digits, ends, rows, note, legend, min: minIn, max: maxIn } = {}) {
+export function gap(o = {}) {
+  const { title, axisNote, unit = '', digits, ends, rows, note, legend, min: minIn, max: maxIn } = o;
   const cap = ends ?? ['lời tuyên bố', 'số kiểm chứng'];
   const data = (rows ?? []).map((d) => ({
     label: d.label ?? '',
@@ -813,7 +705,7 @@ export function gap({ title, axisNote, unit = '', digits, ends, rows, note, lege
 
   b += `<line x1='${r(x0)}' y1='${r(axisY)}' x2='${r(px(hi))}' y2='${r(axisY)}' stroke='var(--rule)' stroke-width='1'/>`;
 
-  return frame(W, { title, note, legend }, top, b, plotH + 34);
+  return frame(W, o, top, b, plotH + 34);
 }
 
 /* ────────────────────── khuôn 7 — mốc trên trục thời gian ────────────────────── */
@@ -846,7 +738,8 @@ export function gap({ title, axisNote, unit = '', digits, ends, rows, note, lege
  * phải. Nhãn mốc nằm bên phải chấm, trừ mốc ở gần cuối trục thì lật sang trái để
  * khỏi chạy khỏi khung.
  */
-export function timeline({ title, axisNote, x, rows, marks = [], ticks: tickIn, note, legend } = {}) {
+export function timeline(o = {}) {
+  const { title, axisNote, x, rows, marks = [], ticks: tickIn, note, legend } = o;
   const ax = { min: 0, max: 10, step: 1, ...(x ?? {}) };
   const data = (rows ?? []).map((row) => ({
     label: row.label ?? '',
@@ -926,7 +819,7 @@ export function timeline({ title, axisNote, x, rows, marks = [], ticks: tickIn, 
 
   b += `<line x1='${r(x0)}' y1='${r(axisY)}' x2='${r(right)}' y2='${r(axisY)}' stroke='var(--tx)' stroke-width='1.4'/>`;
 
-  return frame(W, { title, note, legend }, top, b, plotH + 40);
+  return frame(W, o, top, b, plotH + 40);
 }
 
 /* ─────────────────────── khuôn 8 — ma trận khung chữ ─────────────────────── */
@@ -958,7 +851,9 @@ export function timeline({ title, axisNote, x, rows, marks = [], ticks: tickIn, 
  * sách trong các khung SWOT không tương ứng nhau, ép vào `compare` là bày ra
  * những hàng ngang không có nghĩa.
  */
-export function matrix({ title, cols = 2, cells, note, legend } = {}) {
+export function matrix(o = {}) {
+  const { title, cells, note, legend } = o;
+  const cols = Math.round(num(o.cols, 2, 1, 3));
   if (!Array.isArray(cells) || !cells.length) throw new Error('matrix: cần ít nhất một khung');
   if (cols < 2 || cols > 3) throw new Error('matrix: cols là 2 hoặc 3');
   const norm = cells.map((c) => ({
@@ -1027,14 +922,5 @@ export function matrix({ title, cols = 2, cells, note, legend } = {}) {
     y += h + gap;
   }
 
-  return frame(W, { title, note, legend }, top, b, y - gap - top);
-}
-
-/* ──────────────────────────────── ghi file ──────────────────────────────── */
-
-/** Ghi một hình ra đĩa, tự tạo thư mục cha nếu chưa có. */
-export function render(path, content) {
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, content);
-  return path;
+  return frame(W, o, top, b, y - gap - top);
 }

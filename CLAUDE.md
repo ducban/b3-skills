@@ -58,6 +58,7 @@ Owner is the machine that changes the part (POLICY.md rule 9); "any" means eithe
 | status-line | Arch | `mods/status-line` | `claude plugin test .` · `claude plugin validate .` · type-check (below) |
 | Review skills | any | repo root | `cmp skills/b3-code-review/scripts/archive-reviews.sh skills/b3-code-fix/scripts/archive-reviews.sh` (the two copies stay identical) |
 | Vale tooling | any | repo root | `python3 dev/b3-write-human/do-luong/sinh-tu-sao.py --check` |
+| Shared look | any | repo root | `cmp skills/b3-figure-drawing/house.mjs skills/b3-chart-drawing/house.mjs` (the two copies stay identical), then redraw both rows below |
 | Chart skill | any | repo root | `node dev/b3-chart-drawing/draw-all.mjs` redraws 20 exhibits into `dev/b3-chart-drawing/out/` (ignored); look at them in light and dark |
 | Figures | any | repo root | `node docs/figures/draw.mjs`, then `git diff --stat docs/figures` shows only the SVGs you meant to change |
 

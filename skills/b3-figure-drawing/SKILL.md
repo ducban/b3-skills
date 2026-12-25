@@ -3,12 +3,12 @@ name: b3-figure-drawing
 description: |
   Draw a figure for a document — comparison, process, ranked numbers, layered
   architecture, two-variable plot, claimed-vs-verified gap, or a timeline.
-  Produces serif SVG in one blue ramp shared with b3-chart-drawing, real axes,
-  sentence legends, and a built-in dark mode. Load when writing a report, wiki page, paper, or
+  Produces SVG in the same frame, type and blue ramp as b3-chart-drawing,
+  real axes, and a built-in dark mode. Load when writing a report, wiki page, paper, or
   deck that has a shape reading would lose. Not for decorative diagrams, and
   not for knowledge graphs.
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
   library: figlib.mjs
 ---
 
@@ -75,7 +75,13 @@ and the verification disagree → `gap`.
 - **Four categories is the ceiling.** Past that the ramp runs out. Split into
   two figures; never invent a fifth blue, because adjacent blues stop being
   distinguishable.
-- **Legends are sentences** under the figure, not a key box in the corner.
+- **One frame for figures and charts.** `house.mjs`, next to `figlib.mjs`,
+  draws the same page `b3-chart-drawing` does: an optional small label
+  (`figure: 2` prints "Figure 2", "Hình 2" with `locale: 'vi'`), the title in
+  serif on the left, an optional bold `subtitle`, the legend as one row of
+  swatches above the body, then `note` / `notes` and `source` in small grey
+  type at the bottom. Labels and numbers are sans. Legend entries are still
+  short sentences: they say what the tone means, not just a name.
 - **Every string you pass in is prose, and `b3-write-human` owns the prose
   rules.** Load that skill before you write a title, label, legend, or note,
   and don't restate its rules here: a second copy drifts. For Vietnamese,
@@ -108,7 +114,7 @@ and the verification disagree → `gap`.
 `figlib.mjs` sits **next to this SKILL.md**. Import it by absolute path — you
 know that directory, because it is the one you just read this file from. If you
 lost it, `find ~/.claude -name figlib.mjs -not -path '*/node_modules/*'` finds
-it.
+it. `figlib.mjs` imports `./house.mjs`; copy both if you move one.
 
 Write a small script to a temp file and run it with plain `node`:
 
@@ -174,4 +180,6 @@ carried by fill weight plus hatching, real axes with tick labels and dashed
 reference lines, and legends written as full sentences under the figure. The
 library adds the one thing print did not need — a dark palette, because these
 figures are read on screens. Version 1.2.0 swapped the greys for b3-chart-drawing's
-blue ramp so the two skills look like one set; the weights are the same.
+blue ramp, and 1.3.0 moved to its frame (left serif title, sans labels, legend
+row on top, notes and source at the bottom) through the shared `house.mjs`, so
+the two skills look like one set. The weights are the same.

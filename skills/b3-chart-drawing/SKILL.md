@@ -10,7 +10,7 @@ description: |
   shares of respondents or compares groups across categories. For concept
   figures with no data (process, layers, SWOT), use b3-figure-drawing.
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   library: chartlib.mjs
 ---
 
@@ -76,6 +76,10 @@ Rules:
 Every tone carries its own text colour, and the dark palette flips the ramp, so
 a number inside a segment stays readable in both themes. Don't pass raw colours;
 there is no parameter for them.
+
+Palette, type and the page frame live in `house.mjs` next to `chartlib.mjs`,
+shared byte for byte with `b3-figure-drawing`, so a chart and a figure in one
+document look like one set. `locale: 'vi'` also prints "Hình N" and "Nguồn:".
 
 ## Words on the chart
 
