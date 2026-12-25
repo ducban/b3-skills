@@ -52,7 +52,7 @@
  * lật thang độ. Một file chạy được cả hai chế độ. Bài báo tô thẳng nền trắng vì
  * vẽ cho giấy in; web Research và Memex đều có nền tối nên ở đây phải khai biến.
  */
-import { FIGURE_TONES as TONES, r, num, tickValues, vnum, wrap, T, svg, page, render } from './house.mjs';
+import { FIGURE_TONES as TONES, r, num, tickValues, vnum, wrap, tw, wrapPx, T, svg, page, render } from './house.mjs';
 
 export { vnum, wrap, svg, render };
 
@@ -337,75 +337,76 @@ function niceStep(max) {
  *     note: 'Số liệu tháng 08/2026.',
  *   })
  *
- * Số in ngay cạnh cột, đậm khi sắc độ là `ink` hoặc `hatch` — hai nhóm được
- * nhấn. Trục có vạch chia nên so độ dài dễ hơn là đọc từng con số.
+ * Vẽ cùng kiểu `trackBars` của b3-chart-drawing: mỗi cột nằm trên một rãnh xám
+ * chạy tới `max`, khối vuông không viền, số in ở đầu cột (trong cột nếu vừa, ngoài
+ * nếu không), đậm khi sắc độ là `ink` hoặc `hatch`. Vạch chia trục cắt ngang các
+ * rãnh thành nét trắng, nên vẫn so được độ dài mà không phải đọc từng con số.
+ * `pale`, `open` và `hatch` nhạt quá so với rãnh nên có thêm viền mảnh.
  */
 export function bars(o = {}) {
-  const { title, axisNote, unit = '', series, threshold, note, legend, max: maxIn } = o;
+  const { axisNote, unit = '', series, threshold, max: maxIn } = o;
   const rows = (series ?? []).map((s) => ({
     label: s.label ?? '',
     value: Number(s.value ?? 0),
-    tone: tone(s.tone ?? 'pale'),
+    tone: tone(s.tone ?? 'mid'),
   }));
   if (!rows.length) throw new Error('bars: cần ít nhất 1 mục');
 
-  const W = 900;
-  const labelW = 250;
-  const numW = 92;
-  const x0 = 30 + labelW;
-  const plotW = W - x0 - numW - 24;
+  const W = 760;
+  const LW = Math.min(250, Math.max(60, ...rows.map((s) => tw(s.label, 12)))) + 20;
+  const x0 = 24 + LW;
+  const plotW = W - 24 - x0;
 
   const dataMax = Math.max(...rows.map((s) => s.value), threshold?.value ?? 0, 1);
   const step = niceStep(maxIn ?? dataMax);
   const max = maxIn ?? Math.ceil(dataMax / step) * step;
-  const px = (v) => x0 + (v / max) * plotW;
+  const px = (v) => x0 + (Math.max(0, v) / max) * plotW;
 
-  const rowH = 44;
-  const barH = 26;
-  let top = title ? 62 : 26;
+  const bh = 18;
+  const pitch = 26;
+  let top = o.title ? 62 : 26;
   let b = '';
 
   if (axisNote) {
-    b += text(x0, top - 4, axisNote, { size: 13, cls: 'mu', anchor: 'start' });
-    top += 16;
+    b += text(x0, top + 8, axisNote, { size: 11.5, cls: 'mu', anchor: 'start' });
+    top += 20;
   }
 
-  const plotH = rows.length * rowH;
-  const axisY = top + plotH + 6;
-
-  for (const t of ticks(0, max, step)) {
-    const x = px(t.v);
-    b += `<line x1='${r(x)}' y1='${r(top)}' x2='${r(x)}' y2='${r(axisY)}' ` +
-      `stroke='var(--${t.v === 0 ? 'rule' : 'grid'})' stroke-width='1'/>`;
-    b += text(x, axisY + 20, t.label, { size: 12, cls: 'mu' });
-  }
-
-  rows.forEach((s, i) => {
-    const cy = top + i * rowH + rowH / 2;
-    b += text(x0 - 14, cy + 5, s.label, { size: 13.5, anchor: 'end' });
-    const w = Math.max(2, (Math.max(0, s.value) / max) * plotW);
-    b += `<rect x='${r(x0)}' y='${r(cy - barH / 2)}' width='${r(w)}' height='${barH}' rx='3' ` +
-      `fill='${fillOf(s.tone)}' stroke='var(--${s.tone}-s)' stroke-width='1.3'/>`;
+  let y = top;
+  const tks = ticks(0, max, step);
+  rows.forEach((s) => {
+    const ls = wrapPx(s.label, LW - 12, 12);
+    const rowH = Math.max(pitch, ls.length * 15 + 10);
+    const cy = y + bh / 2;
+    ls.forEach((l, j) => (b += text(x0 - 10, cy + 4 + (j - (ls.length - 1) / 2) * 15, l, { size: 12, anchor: 'end' })));
+    b += `<rect x='${r(x0)}' y='${r(y)}' width='${r(plotW)}' height='${bh}' fill='var(--track)'/>`;
+    const w = Math.max(1.5, px(s.value) - x0);
+    const faint = s.tone === 'pale' || s.tone === 'open' || s.tone === 'hatch';
+    b += `<rect x='${r(x0)}' y='${r(y)}' width='${r(w)}' height='${bh}' fill='${fillOf(s.tone)}'` +
+      (faint ? ` stroke='var(--${s.tone}-s)' stroke-width='1'` : '') + `/>`;
+    for (const t of tks.slice(1, -1))
+      b += `<line x1='${r(px(t.v))}' y1='${r(y)}' x2='${r(px(t.v))}' y2='${r(y + bh)}' stroke='var(--bg)' stroke-width='1'/>`;
+    const label = `${vnum(s.value)}${unit}`;
     const strong = s.tone === 'ink' || s.tone === 'hatch';
-    b += text(x0 + w + 10, cy + 5, `${vnum(s.value)}${unit}`, {
-      size: 13,
-      anchor: 'start',
-      weight: strong ? 700 : 400,
-      cls: strong ? 'tx' : 'mu',
-    });
+    const inside = s.tone !== 'hatch' && w > tw(label, 11.5) + 10;
+    b += inside
+      ? text(x0 + w - 5, cy + 4, label, { size: 11.5, anchor: 'end', weight: strong ? 700 : 400, fill: `var(--${s.tone}-t)` })
+      : text(x0 + w + 5, cy + 4, label, { size: 11.5, anchor: 'start', weight: strong ? 700 : 400, cls: strong ? 'tx' : 'mu' });
+    y += rowH;
   });
+
+  const axisY = y + 2;
+  for (const t of tks) b += text(px(t.v), axisY + 12, t.label, { size: 10.5, cls: 'fa' });
 
   if (threshold) {
     const x = px(threshold.value);
-    b += `<line x1='${r(x)}' y1='${r(top - 6)}' x2='${r(x)}' y2='${r(axisY + 4)}' ` +
-      `stroke='var(--tx)' stroke-width='1.6' stroke-dasharray='7 5'/>`;
+    b += `<line x1='${r(x)}' y1='${r(top - 4)}' x2='${r(x)}' y2='${r(axisY + 2)}' ` +
+      `stroke='var(--tx)' stroke-width='1.2' stroke-dasharray='5 4'/>`;
     if (threshold.label)
-      b += text(x + 8, axisY + 2, threshold.label, { size: 12.5, cls: 'mu', anchor: 'start' });
+      b += text(x + 6, axisY + 28, threshold.label, { size: 11.5, cls: 'mu', anchor: 'start' });
   }
 
-  b += `<line x1='${r(x0)}' y1='${r(axisY)}' x2='${r(px(max))}' y2='${r(axisY)}' stroke='var(--rule)' stroke-width='1'/>`;
-
-  return frame(W, o, top, b, plotH + 34);
+  return frame(W, o, top, b, axisY - top + (threshold?.label ? 34 : 18));
 }
 
 /* ─────────────────────── khuôn 4 — khung nhiều tầng ─────────────────────── */

@@ -8,7 +8,7 @@ description: |
   deck that has a shape reading would lose. Not for decorative diagrams, and
   not for knowledge graphs.
 metadata:
-  version: "1.3.0"
+  version: "1.3.1"
   library: figlib.mjs
 ---
 
@@ -30,7 +30,7 @@ restates the paragraph above it just takes up room.
 |---|---|---|
 | Comparison | `compare` | two or three things side by side, each with matching attributes |
 | Process or loop | `flow` | steps in sequence, especially when the last returns to the first |
-| A row of numbers | `bars` | price, duration, benchmark — any table with a ranking |
+| A row of numbers | `bars` | price, duration, benchmark — any table with a ranking. Drawn like `b3-chart-drawing`'s `trackBars`: a grey track per row, the number at the bar's end |
 | Layered architecture | `layers` | tiers nested inside tiers, especially with a boundary cutting across |
 | Two variables | `plot` | break-even threshold, trend line, crossing point |
 | One number measured twice | `gap` | "the source says 180K, verification says 247K" |
