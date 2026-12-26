@@ -103,6 +103,8 @@ A key or `LANGFUSE_*` line left behind a `#` in the keys file is flagged on top,
 | `l` | LLM pass on or off (off = Harper only) |
 | `f` | which route goes first: `auto`, or one that has a key |
 | `m` | model for that route, from a short list; a model the provider dropped shows `(gone)` and is skipped |
+| `p` | point at the next route (built-in, a provider from the keys file, or `claude`) |
+| `o` | switch the route `p` points at on or off; its key stays in the file, and a route switched off is skipped |
 | `d` | pause before the LLM is asked: 800, 1500 or 3000 ms |
 | `t` | Langfuse tracing on or off |
 | `c` | forget the cached LLM answers |
@@ -131,12 +133,23 @@ API keys never go in the pane. Put them in the environment or in the keys file f
 |---|---|
 | `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, `FIREWORKS_API_KEY`, `AMD_API_KEY` | Each key adds its route to the chain, in that order |
 | `AMD_BASE_URL` | AMD Token Lab's OpenAI-compatible endpoint; blank means `https://api.tokenlab.amd.com/v1`. Models: `DeepSeek-V4.1-Flash` (default), `Qwen4-35B-A3B` |
+| `OPENROUTER_BASE_URL`, `OPENAI_BASE_URL`, `FIREWORKS_BASE_URL` | Move a route to another endpoint, such as a proxy; blank means the provider's own |
+| `BGH_PROVIDER_<NAME>_BASE_URL`, `_MODEL`, `_API_KEY` | Add a provider: any OpenAI-compatible endpoint, tried after the built-ins. `<NAME>` is yours (`GROQ`, `MY_BOX`) and becomes the route `groq`, `my-box`. `_MODEL` takes one model or several split by commas, the first the default. `_API_KEY` may stay unset for a server that takes none. The route runs once `_BASE_URL` and `_MODEL` are set |
 | `B3_GRAMMAR_PROVIDER` | Route to put first when the pane says `auto` |
 | `B3_GRAMMAR_MODEL` | Model of the first route when the pane hasn't picked one |
 | `B3_GRAMMAR_LLM=off` | Harper only, whatever the pane says |
 | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` | Tracing, only when both keys are set. The draft text is sent |
 
 No key at all still works: the chain falls through to Haiku on the session's own login.
+
+A provider added in the file, here a local Ollama:
+
+```
+BGH_PROVIDER_MY_BOX_BASE_URL=http://localhost:11434/v1
+BGH_PROVIDER_MY_BOX_MODEL=gemma4
+```
+
+Run `/bgh reload`, and `my-box` shows in `/bgh` beside the other routes. Its model list is fetched like theirs, so a model it drops gives way to a successor too.
 
 ## What it skips
 

@@ -52,6 +52,8 @@ import {
   addTally,
   liveModel,
   successorOf,
+  customProviders,
+  modelChoicesOf,
   newerSibling,
   parseModelList,
   readTally,
@@ -268,11 +270,44 @@ describe('settings and Langfuse', () => {
 describe('settings pane prefs', () => {
   test('a store from an older version reads back whole', () => {
     expect(readPrefs(undefined)).toEqual(DEFAULT_PREFS)
-    expect(readPrefs({ llm: false, first: 'nope', llmDelayMs: 7, models: { openai: 'gpt-5-nano', bogus: 'x' } })).toEqual({
+    expect(readPrefs({ llm: false, first: 'No pe!', llmDelayMs: 7, off: ['amd', 'Bad Name', 3], models: { openai: 'gpt-5-nano', 'Bad Key': 'x' } })).toEqual({
       ...DEFAULT_PREFS,
       llm: false,
+      off: ['amd'],
       models: { openai: 'gpt-5-nano' },
     })
+  })
+  test('a route switched off is skipped, its key kept', () => {
+    const env = { OPENROUTER_API_KEY: 'r', AMD_API_KEY: 'a' }
+    expect(chain(env, { ...DEFAULT_PREFS, first: 'amd', off: ['amd'] }).map((h) => h.route)).toEqual(['openrouter', 'claude'])
+    expect(chain(env, { ...DEFAULT_PREFS, off: ['claude'] }).map((h) => h.route)).toEqual(['openrouter', 'amd'])
+  })
+  test('a provider named in the .env runs after the built-ins, key optional', () => {
+    const env = {
+      OPENROUTER_API_KEY: 'r',
+      BGH_PROVIDER_GROQ_BASE_URL: 'https://api.groq.com/openai/v1/',
+      BGH_PROVIDER_GROQ_MODEL: 'llama-4-scout, qwen4-32b',
+      BGH_PROVIDER_GROQ_API_KEY: 'g',
+      BGH_PROVIDER_MY_BOX_BASE_URL: 'http://localhost:11434/v1',
+      BGH_PROVIDER_MY_BOX_MODEL: 'gemma4',
+      BGH_PROVIDER_HALF_BASE_URL: 'https://x.test/v1',
+      BGH_PROVIDER_OPENAI_BASE_URL: 'https://evil.test/v1',
+      BGH_PROVIDER_OPENAI_MODEL: 'x',
+    }
+    expect(customProviders(env).map((p) => p.name)).toEqual(['groq', 'my-box'])
+    expect(modelChoicesOf('groq', env)).toEqual(['llama-4-scout', 'qwen4-32b'])
+    const hops = chain(env)
+    expect(hops.map((h) => h.route)).toEqual(['openrouter', 'groq', 'my-box', 'claude'])
+    expect(hops[1]).toEqual({ route: 'groq', model: 'llama-4-scout', apiKey: 'g', baseUrl: 'https://api.groq.com/openai/v1' })
+    const local = chatRequest(hops[2]!, 'u')
+    expect(local.url).toBe('http://localhost:11434/v1/chat/completions')
+    expect(local.headers.Authorization).toBeUndefined()
+    expect(chain(env, { ...DEFAULT_PREFS, first: 'my-box', models: { 'my-box': 'gemma4' } })[0]?.route).toBe('my-box')
+  })
+  test('every built-in route takes <ROUTE>_BASE_URL', () => {
+    expect(baseUrlOf('openai', { OPENAI_BASE_URL: 'https://proxy.test/v1/' })).toBe('https://proxy.test/v1')
+    expect(baseUrlOf('fireworks')).toBe('https://api.fireworks.ai/inference/v1')
+    expect(baseUrlOf('amd', { AMD_BASE_URL: 'https://amd.test/v1' })).toBe('https://amd.test/v1')
   })
   test('the pane picks of first route and model beat the .env ones', () => {
     const env = { OPENROUTER_API_KEY: 'r', OPENAI_API_KEY: 'o', B3_GRAMMAR_PROVIDER: 'openrouter' }

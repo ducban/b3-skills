@@ -165,10 +165,13 @@ export function parseHarper(stdout: string, text: string): Issue[] {
 // LLM routes, the way b3-dict picks them
 
 export const ROUTES = ['openrouter', 'openai', 'fireworks', 'amd'] as const
-export type ApiRoute = (typeof ROUTES)[number]
-export type Route = ApiRoute | 'claude'
+export type BuiltinRoute = (typeof ROUTES)[number]
+// A built-in route, or a provider the .env file names (see customProviders).
+export type ApiRoute = string
+export type Route = ApiRoute
+export const isBuiltin = (route: string): route is BuiltinRoute => (ROUTES as readonly string[]).includes(route)
 
-export const DEFAULT_MODEL: Record<Route, string> = {
+export const DEFAULT_MODEL: Record<BuiltinRoute | 'claude', string> = {
   openrouter: 'qwen/qwen3-235b-a22b-2507',
   openai: 'gpt-5.4-mini',
   fireworks: 'accounts/fireworks/models/minimax-m3',
@@ -176,7 +179,7 @@ export const DEFAULT_MODEL: Record<Route, string> = {
   claude: 'haiku',
 }
 
-export const KEY_NAME: Record<ApiRoute, string> = {
+export const KEY_NAME: Record<BuiltinRoute, string> = {
   openrouter: 'OPENROUTER_API_KEY',
   openai: 'OPENAI_API_KEY',
   fireworks: 'FIREWORKS_API_KEY',
@@ -189,16 +192,45 @@ export type Hop = { route: Route; model: string; apiKey?: string; baseUrl?: stri
 const read = (env: Env, name: string): string | undefined => env[name]?.trim() || undefined
 
 // Each API route's OpenAI-compatible base; `/models` and `/chat/completions` sit below it.
-// AMD Token Lab's comes from AMD_BASE_URL, so a moved endpoint needs no release.
+// <ROUTE>_BASE_URL (AMD_BASE_URL, OPENAI_BASE_URL…) moves one, so a moved endpoint needs no release.
 export const AMD_BASE_URL = 'https://api.tokenlab.amd.com/v1'
-const BASE_URL: Record<ApiRoute, string> = {
+const BASE_URL: Record<BuiltinRoute, string> = {
   openrouter: 'https://openrouter.ai/api/v1',
   openai: 'https://api.openai.com/v1',
   fireworks: 'https://api.fireworks.ai/inference/v1',
   amd: AMD_BASE_URL,
 }
 export const baseUrlOf = (route: ApiRoute, env: Env = {}): string =>
-  ((route === 'amd' ? read(env, 'AMD_BASE_URL') : undefined) ?? BASE_URL[route]).replace(/\/+$/, '')
+  ((isBuiltin(route) ? (read(env, `${route.toUpperCase()}_BASE_URL`) ?? BASE_URL[route]) : providerOf(route, env)?.baseUrl) ?? '').replace(/\/+$/, '')
+
+// A provider the .env file adds: BGH_PROVIDER_<NAME>_BASE_URL (any OpenAI-compatible endpoint),
+// _MODEL (one model, or several split by commas, the first the default) and _API_KEY (optional,
+// for an endpoint that takes none). It runs once BASE_URL and MODEL are set; NAME becomes the
+// route, lowercased, '_' read as '-'. A built-in route's name, 'claude' or 'auto' is refused.
+export type Provider = { name: string; baseUrl: string; keyName: string; models: string[] }
+const PROVIDER_LINE = /^BGH_PROVIDER_([A-Z0-9][A-Z0-9_]*?)_BASE_URL$/
+export function customProviders(env: Env): Provider[] {
+  const out: Provider[] = []
+  for (const k of Object.keys(env).sort()) {
+    const id = PROVIDER_LINE.exec(k)?.[1]
+    const baseUrl = read(env, k)
+    if (!id || !baseUrl) continue
+    const name = id.toLowerCase().replace(/_/g, '-')
+    if (isBuiltin(name) || name === 'claude' || name === 'auto' || out.some((p) => p.name === name)) continue
+    const models = (read(env, `BGH_PROVIDER_${id}_MODEL`) ?? '').split(',').map((m) => m.trim()).filter(Boolean)
+    if (models.length) out.push({ name, baseUrl, keyName: `BGH_PROVIDER_${id}_API_KEY`, models })
+  }
+  return out
+}
+const providerOf = (route: string, env: Env): Provider | undefined => customProviders(env).find((p) => p.name === route)
+
+// Every API route this .env can name: the built-ins, then its own providers.
+export const apiRoutes = (env: Env = {}): ApiRoute[] => [...ROUTES, ...customProviders(env).map((p) => p.name)]
+export const keyNameOf = (route: ApiRoute, env: Env = {}): string =>
+  isBuiltin(route) ? KEY_NAME[route] : (providerOf(route, env)?.keyName ?? '')
+// A route's pick list, the first entry its default; a provider's comes from its _MODEL line.
+export const modelChoicesOf = (route: Route, env: Env = {}): string[] =>
+  route === 'claude' || isBuiltin(route) ? MODEL_CHOICES[route] : (providerOf(route, env)?.models ?? [])
 
 // What the settings pane keeps in `$.store`. Keys stay in the .env file, never here.
 export type Prefs = {
@@ -209,6 +241,8 @@ export type Prefs = {
   first: Route | 'auto'
   // A model per route the person picked; a route left out runs its default.
   models: Partial<Record<Route, string>>
+  // Routes switched off in the pane (key p, then o); their keys stay in the .env file.
+  off: Route[]
   llmDelayMs: number
 }
 
@@ -218,6 +252,7 @@ export const DEFAULT_PREFS: Prefs = {
   langfuse: true,
   first: 'auto',
   models: {},
+  off: [],
   llmDelayMs: 1500,
 }
 
@@ -225,25 +260,30 @@ export const DEFAULT_PREFS: Prefs = {
 export function readPrefs(saved: unknown): Prefs {
   const o = (saved && typeof saved === 'object' ? saved : {}) as Partial<Prefs>
   const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d)
-  const routes: (Route | 'auto')[] = ['auto', ...ROUTES, 'claude']
+  // A provider from the .env may be gone by now; chain skips a route it can't run.
+  const isRoute = (v: unknown): v is string => typeof v === 'string' && ROUTE_NAME.test(v) && v !== 'auto'
   const models: Partial<Record<Route, string>> = {}
   if (o.models && typeof o.models === 'object') {
     for (const [k, v] of Object.entries(o.models)) {
-      if ((routes as string[]).includes(k) && typeof v === 'string' && v.trim()) models[k as Route] = v.trim()
+      if (isRoute(k) && typeof v === 'string' && v.trim()) models[k] = v.trim()
     }
   }
+  const off = Array.isArray(o.off) ? [...new Set(o.off.filter(isRoute))] : []
   return {
     enabled: bool(o.enabled, DEFAULT_PREFS.enabled),
     llm: bool(o.llm, DEFAULT_PREFS.llm),
     langfuse: bool(o.langfuse, DEFAULT_PREFS.langfuse),
-    first: routes.includes(o.first as Route) ? (o.first as Route | 'auto') : 'auto',
+    first: isRoute(o.first) ? o.first : 'auto',
     models,
+    off,
     llmDelayMs: LLM_DELAYS.includes(o.llmDelayMs as number) ? (o.llmDelayMs as number) : DEFAULT_PREFS.llmDelayMs,
   }
 }
 
+const ROUTE_NAME = /^[a-z0-9][a-z0-9-]*$/
+
 // The pane's pick lists. The first entry of each is the default.
-export const MODEL_CHOICES: Record<Route, string[]> = {
+export const MODEL_CHOICES: Record<BuiltinRoute | 'claude', string[]> = {
   openrouter: ['qwen/qwen3-235b-a22b-2507', 'openai/gpt-5-mini', 'google/gemini-2.5-flash-lite'],
   openai: ['gpt-5.4-mini', 'gpt-5.4-nano'],
   fireworks: ['accounts/fireworks/models/minimax-m3'],
@@ -264,16 +304,23 @@ export function cycle<T>(list: readonly T[], current: T): T {
 export function chain(env: Env, prefs: Prefs = DEFAULT_PREFS): Hop[] {
   if (read(env, 'B3_GRAMMAR_LLM') === 'off' || !prefs.llm) return []
   const forced = prefs.first !== 'auto' ? prefs.first : (read(env, 'B3_GRAMMAR_PROVIDER') as Route | undefined)
-  const order: Route[] = [...ROUTES, 'claude']
-  const routes = forced && order.includes(forced) ? [forced, ...order.filter((r) => r !== forced)] : order
+  const order: Route[] = [...apiRoutes(env), 'claude']
+  const routes = (forced && order.includes(forced) ? [forced, ...order.filter((r) => r !== forced)] : order).filter(
+    (r) => !prefs.off.includes(r),
+  )
   const hops: Hop[] = []
   for (const route of routes) {
     if (route === 'claude') {
       hops.push({ route, model: DEFAULT_MODEL.claude })
       continue
     }
-    const apiKey = read(env, KEY_NAME[route])
-    if (apiKey) hops.push({ route, model: DEFAULT_MODEL[route], apiKey, baseUrl: baseUrlOf(route, env) })
+    const apiKey = read(env, keyNameOf(route, env))
+    if (isBuiltin(route)) {
+      if (apiKey) hops.push({ route, model: DEFAULT_MODEL[route], apiKey, baseUrl: baseUrlOf(route, env) })
+      continue
+    }
+    const model = modelChoicesOf(route, env)[0]
+    if (model) hops.push({ route, model, ...(apiKey ? { apiKey } : {}), baseUrl: baseUrlOf(route, env) })
   }
   const model = read(env, 'B3_GRAMMAR_MODEL')
   if (model && hops[0]) hops[0] = { ...hops[0], model }
@@ -283,6 +330,7 @@ export function chain(env: Env, prefs: Prefs = DEFAULT_PREFS): Hop[] {
 // Routes that can run here: each with a key, and the session's own model.
 export const availableRoutes = (env: Env): Route[] => [
   ...ROUTES.filter((r) => read(env, KEY_NAME[r])),
+  ...customProviders(env).map((p) => p.name),
   'claude',
 ]
 
@@ -324,11 +372,12 @@ export function liveModel(
   route: ApiRoute,
   model: string,
   listed: ListedModel[] | undefined,
+  env: Env = {},
 ): { model: string; gone: boolean; successor?: boolean } {
   if (!listed?.length || listed.some((m) => m.id === model)) return { model, gone: false }
   const heir = successorOf(model, listed)
   if (heir) return { model: heir, gone: true, successor: true }
-  const next = MODEL_CHOICES[route].find((c) => listed.some((m) => m.id === c))
+  const next = modelChoicesOf(route, env).find((c) => listed.some((m) => m.id === c))
   return { model: next ?? model, gone: true }
 }
 
@@ -514,10 +563,9 @@ export function chatRequest(hop: Hop & { route: ApiRoute }, user: string): HttpR
     // null; `reasoning_effort` is the knob it takes (it refuses `reasoning.enabled`).
     if (hop.route === 'amd') body.reasoning_effort = 'none'
   }
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    Authorization: `Bearer ${hop.apiKey}`,
-  }
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  // A provider from the .env may take no key (a local server).
+  if (hop.apiKey) headers.Authorization = `Bearer ${hop.apiKey}`
   if (hop.route === 'openrouter') headers['X-Title'] = 'B3 Grammar Helper'
   return { url: `${(hop.baseUrl ?? baseUrlOf(hop.route)).replace(/\/+$/, '')}/chat/completions`, headers, body: JSON.stringify(body) }
 }
@@ -759,8 +807,19 @@ FIREWORKS_API_KEY=
 AMD_API_KEY=
 # AMD Token Lab endpoint; blank means https://api.tokenlab.amd.com/v1
 AMD_BASE_URL=
+# Any route's endpoint moves the same way; blank means the provider's own.
+#OPENROUTER_BASE_URL=
+#OPENAI_BASE_URL=
+#FIREWORKS_BASE_URL=
 
-# Optional: put one route first (openrouter | openai | fireworks | amd | claude) and pick its model.
+# Another OpenAI-compatible provider: three lines per provider, <NAME> your own (GROQ, LOCAL…),
+# tried after the routes above. _MODEL takes one model or several split by commas; _API_KEY may
+# stay unset for an endpoint that takes none. The pane (/bgh, keys p then o) switches any route off.
+#   BGH_PROVIDER_<NAME>_BASE_URL  e.g. https://api.groq.com/openai/v1
+#   BGH_PROVIDER_<NAME>_MODEL
+#   BGH_PROVIDER_<NAME>_API_KEY
+
+# Optional: put one route first (openrouter | openai | fireworks | amd | claude | a provider's name) and pick its model.
 # The settings pane (/bgh, keys f and m) does the same and wins over these.
 #B3_GRAMMAR_PROVIDER=
 #B3_GRAMMAR_MODEL=

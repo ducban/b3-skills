@@ -25,9 +25,10 @@ import {
   type KeyWant,
   type KeyLine,
   LLM_DELAYS,
-  MODEL_CHOICES,
-  KEY_NAME,
-  ROUTES,
+  modelChoicesOf,
+  apiRoutes,
+  keyNameOf,
+  isBuiltin,
   MODELS_TTL_MS,
   modelsUrl,
   missingKeyNames,
@@ -82,7 +83,7 @@ import {
   type Usage,
 } from './core'
 
-const RELEASE = '0.12.0'
+const RELEASE = '0.13.0'
 const HARPER_DELAY_MS = 300
 const HOP_TIMEOUT_MS = 6000
 // Model lists, Langfuse scores and traces: none should hold a command or a tab open for long.
@@ -247,9 +248,10 @@ async function fetchModels($: EngineInterface, env: Env): Promise<{ lists: Parti
   const lists: Partial<Record<ApiRoute, ListedModel[]>> = {}
   const errors: Partial<Record<ApiRoute, string>> = {}
   await Promise.all(
-    ROUTES.map(async (route) => {
-      const key = env[KEY_NAME[route]]?.trim()
-      if (route !== 'openrouter' && !key) return
+    apiRoutes(env).map(async (route) => {
+      const key = env[keyNameOf(route, env)]?.trim()
+      // OpenRouter lists without a key, and so may a provider from the .env.
+      if (route !== 'openrouter' && isBuiltin(route) && !key) return
       try {
         const res = await fetchWithin($, modelsUrl(route, env), { headers: key ? { Authorization: `Bearer ${key}` } : {} })
         const parsed = res.ok ? parseModelList(res.text) : undefined
@@ -391,6 +393,8 @@ export const register: Register = (on) => {
   let cache = new Map<string, CachedEdit[]>()
   let ignore = new Set<string>()
   let ignorePage = 0
+  // The route the pane's p row points at, which o switches on or off.
+  let providerAt = ''
   let spent = 0
   // What each provider listed, fetched at most every MODELS_TTL_MS; an error says why not.
   let listed: Partial<Record<ApiRoute, ListedModel[]>> = {}
@@ -418,7 +422,7 @@ export const register: Register = (on) => {
     goneNotes = []
     hops = chain(env, prefs).map((h) => {
       if (h.route === 'claude') return h
-      const live = liveModel(h.route, h.model, listed[h.route])
+      const live = liveModel(h.route, h.model, listed[h.route], env)
       // A saved pick whose model is gone moves to the successor for good.
       if (live.successor && prefs.models[h.route] === h.model) {
         prefs = { ...prefs, models: { ...prefs.models, [h.route]: live.model } }
@@ -458,12 +462,12 @@ export const register: Register = (on) => {
   // One line per provider list: how many it lists, what is gone, and a newer sibling if any.
   function modelLines(): string[] {
     const out: string[] = []
-    for (const route of ROUTES) {
+    for (const route of apiRoutes(env)) {
       const list = listed[route]
       const err = listErrors[route]
       if (!list && !err) continue
       const hop = hops.find((h) => h.route === route)
-      const gone = MODEL_CHOICES[route].filter((m) => list && !list.some((l) => l.id === m)).map(modelName)
+      const gone = modelChoicesOf(route, env).filter((m) => list && !list.some((l) => l.id === m)).map(modelName)
       const newer = hop && route === 'openrouter' ? newerSibling(hop.model, list) : undefined
       out.push(
         [
@@ -1119,11 +1123,13 @@ export const register: Register = (on) => {
     const firstRoute: Route = prefs.first !== 'auto' ? prefs.first : (hops[0]?.route ?? 'claude')
     const firstList = firstRoute === 'claude' ? undefined : listed[firstRoute]
     const isGone = (m: string) => !!firstList && !firstList.some((l) => l.id === m)
-    const allChoices = MODEL_CHOICES[firstRoute]
+    const allChoices = modelChoicesOf(firstRoute, env)
     const choices = allChoices.filter((m) => !isGone(m))
     const newer = firstRoute === 'openrouter' ? newerSibling(hops.find((h) => h.route === firstRoute)?.model ?? '', firstList) : undefined
     const firstModel = prefs.models[firstRoute] ?? hops.find((h) => h.route === firstRoute)?.model ?? choices[0] ?? ''
     const onOff = (b: boolean) => (b ? 'on' : 'off')
+    const pointed = routes.includes(providerAt) ? providerAt : (routes[0] ?? 'claude')
+    const routeStates = routes.map((r) => `${r} ${onOff(!prefs.off.includes(r))}`).join(' \u{b7} ')
     const shown = pageOf(ignore, ignorePage)
     ignorePage = shown.page
     const words = shown.words
@@ -1156,6 +1162,14 @@ export const register: Register = (on) => {
         {row('m', 'model', modelName(firstModel), !!prefs.models[firstRoute], `${firstRoute}: ${allChoices.map((m) => `${modelName(m)}${isGone(m) ? ' (gone)' : ''}`).join(', ')}${newer ? ` \u{b7} newer: ${modelName(newer)}` : ''}`, () => {
           if (!choices.length) return
           setPrefs({ models: { ...prefs.models, [firstRoute]: cycle(choices, firstModel) } })
+          save()
+        })}
+        {row('p', 'provider', `${pointed} ${onOff(!prefs.off.includes(pointed))}`, !prefs.off.includes(pointed), `next route \u{b7} ${routeStates}`, () => {
+          providerAt = cycle(routes, pointed)
+          redraw()
+        })}
+        {row('o', 'switch', prefs.off.includes(pointed) ? 'turn on' : 'turn off', true, `${pointed} on or off; its key stays in the .env file`, () => {
+          setPrefs({ off: prefs.off.includes(pointed) ? prefs.off.filter((r) => r !== pointed) : [...prefs.off, pointed] })
           save()
         })}
         {row('d', 'delay', `${prefs.llmDelayMs} ms`, true, 'pause after typing before the LLM is asked', () => {
