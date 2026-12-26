@@ -241,8 +241,10 @@ export type Prefs = {
   first: Route | 'auto'
   // A model per route the person picked; a route left out runs its default.
   models: Partial<Record<Route, string>>
-  // Routes switched off in the pane (key p, then o); their keys stay in the .env file.
+  // Routes switched off on the Providers tab; their keys stay in the .env file.
   off: Route[]
+  // The order the Providers tab set, first to last; a route left out keeps its place after them.
+  order: Route[]
   llmDelayMs: number
 }
 
@@ -253,6 +255,7 @@ export const DEFAULT_PREFS: Prefs = {
   first: 'auto',
   models: {},
   off: [],
+  order: [],
   llmDelayMs: 1500,
 }
 
@@ -269,6 +272,7 @@ export function readPrefs(saved: unknown): Prefs {
     }
   }
   const off = Array.isArray(o.off) ? [...new Set(o.off.filter(isRoute))] : []
+  const order = Array.isArray(o.order) ? [...new Set(o.order.filter(isRoute))] : []
   return {
     enabled: bool(o.enabled, DEFAULT_PREFS.enabled),
     llm: bool(o.llm, DEFAULT_PREFS.llm),
@@ -276,6 +280,7 @@ export function readPrefs(saved: unknown): Prefs {
     first: isRoute(o.first) ? o.first : 'auto',
     models,
     off,
+    order,
     llmDelayMs: LLM_DELAYS.includes(o.llmDelayMs as number) ? (o.llmDelayMs as number) : DEFAULT_PREFS.llmDelayMs,
   }
 }
@@ -298,16 +303,12 @@ export function cycle<T>(list: readonly T[], current: T): T {
   return list[(i + 1) % list.length] as T
 }
 
-// The chain the LLM stage walks: the first route (the pane's pick, else B3_GRAMMAR_PROVIDER), then
-// every route with a key (OpenRouter, OpenAI, Fireworks, AMD), then Haiku through the session. Each hop
+// The chain the LLM stage walks: routeOrder's routes that are on and can run (a built-in needs its
+// key, a provider from the .env its model), Haiku through the session last unless moved. Each hop
 // runs the pane's model for its route, else B3_GRAMMAR_MODEL on the first hop, else the default.
 export function chain(env: Env, prefs: Prefs = DEFAULT_PREFS): Hop[] {
   if (read(env, 'B3_GRAMMAR_LLM') === 'off' || !prefs.llm) return []
-  const forced = prefs.first !== 'auto' ? prefs.first : (read(env, 'B3_GRAMMAR_PROVIDER') as Route | undefined)
-  const order: Route[] = [...apiRoutes(env), 'claude']
-  const routes = (forced && order.includes(forced) ? [forced, ...order.filter((r) => r !== forced)] : order).filter(
-    (r) => !prefs.off.includes(r),
-  )
+  const routes = routeOrder(env, prefs).filter((r) => !prefs.off.includes(r))
   const hops: Hop[] = []
   for (const route of routes) {
     if (route === 'claude') {
@@ -325,6 +326,26 @@ export function chain(env: Env, prefs: Prefs = DEFAULT_PREFS): Hop[] {
   const model = read(env, 'B3_GRAMMAR_MODEL')
   if (model && hops[0]) hops[0] = { ...hops[0], model }
   return hops.map((h) => (prefs.models[h.route] ? { ...h, model: prefs.models[h.route]! } : h))
+}
+
+// Every route in the order the chain tries them, switched off or not: the Providers tab's order,
+// else the first route (the pane's older pick, else B3_GRAMMAR_PROVIDER), then the rest as listed.
+export function routeOrder(env: Env, prefs: Prefs = DEFAULT_PREFS): Route[] {
+  const all: Route[] = [...apiRoutes(env), 'claude']
+  const forced = prefs.first !== 'auto' ? prefs.first : read(env, 'B3_GRAMMAR_PROVIDER')
+  const lead = prefs.order.length ? prefs.order : forced ? [forced] : []
+  const head = lead.filter((r) => all.includes(r))
+  return [...head, ...all.filter((r) => !head.includes(r))]
+}
+
+// One step up (-1) or down (+1) for `route` in the order shown, saved whole so it sticks.
+export function moveRoute(order: Route[], route: Route, by: -1 | 1): Route[] {
+  const out = [...order]
+  const i = out.indexOf(route)
+  const j = i + by
+  if (i < 0 || j < 0 || j >= out.length) return out
+  ;[out[i], out[j]] = [out[j]!, out[i]!]
+  return out
 }
 
 // Routes that can run here: each with a key, and the session's own model.
@@ -814,13 +835,13 @@ AMD_BASE_URL=
 
 # Another OpenAI-compatible provider: three lines per provider, <NAME> your own (GROQ, LOCAL…),
 # tried after the routes above. _MODEL takes one model or several split by commas; _API_KEY may
-# stay unset for an endpoint that takes none. The pane (/bgh, keys p then o) switches any route off.
+# stay unset for an endpoint that takes none. The providers tab (/bgh providers) switches any route off.
 #   BGH_PROVIDER_<NAME>_BASE_URL  e.g. https://api.groq.com/openai/v1
 #   BGH_PROVIDER_<NAME>_MODEL
 #   BGH_PROVIDER_<NAME>_API_KEY
 
 # Optional: put one route first (openrouter | openai | fireworks | amd | claude | a provider's name) and pick its model.
-# The settings pane (/bgh, keys f and m) does the same and wins over these.
+# The providers tab (/bgh providers) sets the order and models, and wins over these.
 #B3_GRAMMAR_PROVIDER=
 #B3_GRAMMAR_MODEL=
 # Harper only, no LLM:

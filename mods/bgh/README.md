@@ -33,7 +33,7 @@ The same install works on Linux, macOS and Windows. The mod is plain JavaScript 
 | Harper | `sudo pacman -S harper` | `brew install harper` | `harper-cli-x86_64-pc-windows-msvc.zip` from the releases page, `harper-cli.exe` on PATH |
 | Keys file | `~/.config/bgh/.env` | `~/.config/bgh/.env` | `%APPDATA%\bgh\.env` |
 | Cache | `~/.cache/bgh/` | `~/.cache/bgh/` | `%LOCALAPPDATA%\bgh\` |
-| Keys | `k` in the setup guide binds alt+a, alt+i | `k` binds Option+a, Option+i; the terminal must send Option as Alt | `k` binds alt+a, alt+i |
+| Keys | `k` on the install tab binds alt+a, alt+i | `k` binds Option+a, Option+i; the terminal must send Option as Alt | `k` binds alt+a, alt+i |
 
 Any other Linux (a VPS, Ubuntu, Debian) takes the release build. No Rust needed:
 
@@ -43,7 +43,7 @@ curl -sL https://github.com/Automattic/harper/releases/latest/download/harper-cl
 harper-cli --version
 ```
 
-Use `aarch64` in the file name on an ARM machine, and make sure `~/.local/bin` is on PATH. Every build is on [the releases page](https://github.com/Automattic/harper/releases/latest). Then press `h` in the settings pane.
+Use `aarch64` in the file name on an ARM machine, and make sure `~/.local/bin` is on PATH. Every build is on [the releases page](https://github.com/Automattic/harper/releases/latest). Then press `h` on the install tab.
 
 Without Harper the LLM stage still runs. `XDG_CONFIG_HOME` and `XDG_CACHE_HOME` move the folders on Linux and macOS.
 
@@ -51,7 +51,7 @@ Without Harper the LLM stage still runs. `XDG_CONFIG_HOME` and `XDG_CACHE_HOME` 
 
 alt+a applies every fix on the band. alt+i ignores the first flagged word from then on.
 
-The band's buttons borrow two engine actions that do nothing while you're in the chat. Press `k` in the setup guide, or run `/bgh keys`, and the mod binds them in the `Global` block of `~/.claude/keybindings.json`. It copies the old file to the cache folder first.
+The band's buttons borrow two engine actions that do nothing while you're in the chat. Press `k` on the install tab, or run `/bgh keys`, and the mod binds them in the `Global` block of `~/.claude/keybindings.json`. It copies the old file to the cache folder first.
 
 ```json
 "alt+a": "app:cycleDiffBase",
@@ -60,37 +60,38 @@ The band's buttons borrow two engine actions that do nothing while you're in the
 
 A key another action already holds stays with it, and `k` takes the next one: alt+shift+a to apply, alt+shift+i to ignore. `meta`, `opt` and `option` count as alt, and the order of the modifiers doesn't matter, so `meta+a` holds alt+a. A key you unbound with `null` counts as free. Only single strokes are tried. Single ctrl+letters stay out, as the prompt uses them to edit the line, and a ctrl+x chord never reached these two actions when tried.
 
-On a Mac these are Option keys, and Option types `å` unless the terminal sends it as Alt. The mod leaves terminal settings to you, and doesn't try to read them either: each terminal keeps the setting somewhere else (Orca in a database, Terminal in a plist), so a check would guess more than it knows. Orca does it out of the box, Ghostty with `macos-option-as-alt = true`, and Terminal with Settings › Profiles › Keyboard › Use Option as Meta key. The band's buttons, the help and the setup guide name the keys the way the machine calls them: `alt + a` on Linux and Windows, `Option + a` on a Mac.
+On a Mac these are Option keys, and Option types `å` unless the terminal sends it as Alt. The mod leaves terminal settings to you, and doesn't try to read them either: each terminal keeps the setting somewhere else (Orca in a database, Terminal in a plist), so a check would guess more than it knows. Orca does it out of the box, Ghostty with `macos-option-as-alt = true`, and Terminal with Settings › Profiles › Keyboard › Use Option as Meta key. The band's buttons, the help and the install tab name the keys the way the machine calls them: `alt + a` on Linux and Windows, `Option + a` on a Mac.
 
 ## Commands
 
 | Command | Does |
 |---|---|
-| `/bgh` | the setup guide while something is missing, the settings once all is ✓ |
-| `/bgh setup-guide` | what this machine still needs |
-| `/bgh settings` | grammar, LLM route and model, delay, Langfuse, cache, ignored words |
+| `/bgh` | the install tab while something is missing, settings once all is ✓ |
+| `/bgh install` | what this machine still needs; `setup` and `setup-guide` still work |
+| `/bgh settings` | grammar, LLM pass, delay, Langfuse, cache, ignored words |
+| `/bgh providers` | each LLM route on one screen: on or off, its model, the order they're tried |
 | `/bgh debug` | versions, which keys are set (names only), routes, model lists, accepted % per model, last trace, last check with timings |
 | `/bgh test` | runs every route and Langfuse once on a sample sentence; each row in `bgh debug` shows `testing…` and turns ✓ or ✗ with its time; the model lists are fetched again |
 | `/bgh status` | opens `bgh debug` |
 | `/bgh on`, `off` | switch checking on or off |
 | `/bgh reload` | read the keys file again |
-| `/bgh keys` | bind apply and ignore: alt+a and alt+i, else alt+shift+a and alt+shift+i; same as `k` in the setup guide |
+| `/bgh keys` | bind apply and ignore: alt+a and alt+i, else alt+shift+a and alt+shift+i; same as `k` on the install tab |
 | `/bgh ignore <word>`, `unignore <word>` | add to or take off the ignore list |
 | `/bgh ignored` | prints the whole list, then opens `bgh settings` |
 | `/bgh clear-cache` | forget the remembered LLM answers |
 | `/bgh help` | the `bgh help` tab: every command and every key |
 
-Commands you read open a pane; the four open together as tabs (`bgh setup`, `bgh settings`, `bgh debug`, `bgh help`), the one you asked for in front. Esc on any tab closes all four, and so does the `close` button (`q`) at the foot of each. Commands that do one thing (`on`, `off`, `reload`, `ignore`, `unignore`, `clear-cache`) stay text and pop a toast. Where a pane can't be drawn, every command answers in text instead.
+Commands you read open a pane; the five open together as tabs (`install`, `settings`, `providers`, `debug`, `help`), the one you asked for in front. The top line names them and brackets the one in view. Every tab ends with the same three keys: `n` next tab, `b` previous tab, `q` close all. Esc closes them too. The arrows scroll a long tab; left and right belong to Claude Code. Commands that do one thing (`on`, `off`, `reload`, `ignore`, `unignore`, `clear-cache`) stay text and pop a toast. Where a pane can't be drawn, every command answers in text instead.
 
-### Setup guide
+### Install
 
-Four steps, each ✓ or ✗ with the fix under it. Harper's step lists macOS, Arch and other Linux together, this machine marked, so the page read on one machine still tells you what the other needs.
+Four steps, each ✓ or ✗ with the fix under it, and the button that does it or looks again right below the fix. Harper's step lists macOS, Arch and other Linux together, this machine marked, so the page read on one machine still tells you what the other needs.
 
 | Step | ✓ when | ✗ shows |
 |---|---|---|
 | 1. Harper | `harper-cli` runs | `brew install harper` · `sudo pacman -S harper` · the release-build `curl` line; `h` looks again |
-| 2. API keys | a route key is set | the keys file to fill in; `r` reloads it |
-| 3. alt+a alt+i | both actions are in `keybindings.json` | the two lines to add, and Option-as-Meta for macOS |
+| 2. API keys | a route key is set, or a provider of your own | the keys file to fill in; `r` reloads it |
+| 3. shortcuts | both actions are in `keybindings.json` | what `k` binds, and Option-as-Meta for macOS |
 | 4. Langfuse | no keys (it's optional), or the last trace got through | when it was sent, the HTTP status, what to change |
 
 A key or `LANGFUSE_*` line left behind a `#` in the keys file is flagged on top, since the mod never reads it. `x` runs `/bgh test`.
@@ -101,10 +102,6 @@ A key or `LANGFUSE_*` line left behind a `#` in the keys file is flagged on top,
 |---|---|
 | `g` | grammar check on or off |
 | `l` | LLM pass on or off (off = Harper only) |
-| `f` | which route goes first: `auto`, or one that has a key |
-| `m` | model for that route, from a short list; a model the provider dropped shows `(gone)` and is skipped |
-| `p` | point at the next route (built-in, a provider from the keys file, or `claude`) |
-| `o` | switch the route `p` points at on or off; its key stays in the file, and a route switched off is skipped |
 | `d` | pause before the LLM is asked: 800, 1500 or 3000 ms |
 | `t` | Langfuse tracing on or off |
 | `c` | forget the cached LLM answers |
@@ -113,11 +110,31 @@ A key or `LANGFUSE_*` line left behind a `#` in the keys file is flagged on top,
 
 Choices are saved in the mod's own store and carry over to the next session; each machine keeps its own.
 
+### Providers
+
+One row per route, in the order the chain tries them, the first that answers winning: built-ins, providers from the keys file, and `claude` (Haiku on your login). Each row shows on or off, the model it runs, and what's wrong if anything is: no key, a model list that failed (`HTTP 401`), a model gone.
+
+```
+▸ 1  amd          off  DeepSeek-V4.1-Flash      model list failed: HTTP 401
+  2  openrouter   on   qwen3-235b-a22b-2507     458 listed
+  3  openai       on   gpt-5.4-mini             95 listed
+```
+
+| Key | Does |
+|---|---|
+| `1`–`9` | pick that row |
+| `o` | switch the picked route off or on; its key stays in the file |
+| `m` | the picked route's next model; a model the provider dropped shows `(gone)` and is skipped |
+| `u`, `d` | move the picked route up or down; the order is saved |
+| `x` | test every route |
+
+The order replaces the old `first` pick, which an older store still carries until you move a row.
+
 ### Models that disappear, and which one you keep
 
 The pick lists are written into the mod, and providers retire models. So at session start, at most every 12 hours, the mod fetches each provider's model list: OpenRouter's always (it needs no key), OpenAI's, Fireworks' and AMD's when their key is set. `/bgh test` fetches them again.
 
-- A model the provider no longer lists is marked `(gone)` in the `m` row and skipped when you cycle. The route runs its successor instead: the newest listed model of the same vendor, family and kind, and within half to twice its size when the name gives one (`235b`), so a gone `gpt-5-mini` becomes `gpt-5.4-mini`, never a nano or a realtime model. A pick you saved moves to the successor for good. With no successor the route runs the first listed pick and your choice stays saved, so it comes back if the model does. A toast names the swap once, and `/bgh debug` keeps it.
+- A model the provider no longer lists is marked `(gone)` on the providers tab and skipped when you press `m`. The route runs its successor instead: the newest listed model of the same vendor, family and kind, and within half to twice its size when the name gives one (`235b`), so a gone `gpt-5-mini` becomes `gpt-5.4-mini`, never a nano or a realtime model. A pick you saved moves to the successor for good. With no successor the route runs the first listed pick and your choice stays saved, so it comes back if the model does. A toast names the swap once, and `/bgh debug` keeps it.
 - On OpenRouter, a newer model of the same vendor, family and kind that costs the same or less shows as `newer: …`. It's a hint. Nothing switches by itself.
 - Every fix you take with alt+a counts as accepted, and every draft sent with fixes still showing counts as passed up. The tally is kept per model, on this machine, and reads like `qwen3-235b-a22b-2507 72% (40) · haiku 55% (31)` in `/bgh debug`. It's the number to pick a model by. Langfuse traces carry the model as a tag too, so the `accepted` score splits the same way there.
 

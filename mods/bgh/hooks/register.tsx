@@ -26,6 +26,8 @@ import {
   type KeyLine,
   LLM_DELAYS,
   modelChoicesOf,
+  routeOrder,
+  moveRoute,
   apiRoutes,
   keyNameOf,
   isBuiltin,
@@ -83,7 +85,7 @@ import {
   type Usage,
 } from './core'
 
-const RELEASE = '0.13.0'
+const RELEASE = '0.14.0'
 const HARPER_DELAY_MS = 300
 const HOP_TIMEOUT_MS = 6000
 // Model lists, Langfuse scores and traces: none should hold a command or a tab open for long.
@@ -95,28 +97,55 @@ const MODELS_KEY = 'models-v1'
 const TALLY_KEY = 'tally-v1'
 const SETUP_PANE = 'bgh-setup'
 const SETTINGS_PANE = 'bgh-settings'
+const PROVIDERS_PANE = 'bgh-providers'
 const DEBUG_PANE = 'bgh-debug'
 const HELP_PANE = 'bgh-help'
+// Tab order, which n and b walk. The setup guide is titled install: it is what this machine still
+// needs, where settings is how the check behaves once it runs.
 const PANES = [
-  { id: SETUP_PANE, title: 'bgh setup' },
+  { id: SETUP_PANE, title: 'bgh install' },
   { id: SETTINGS_PANE, title: 'bgh settings' },
+  { id: PROVIDERS_PANE, title: 'bgh providers' },
   { id: DEBUG_PANE, title: 'bgh debug' },
   { id: HELP_PANE, title: 'bgh help' },
 ]
 const PANE_IDS = new Set(PANES.map((p) => p.id))
 
-// The four tabs are one window. Closes every one but `except`; each close raises ui.close with
+// The tabs are one window. Closes every one but `except`; each close raises ui.close with
 // origin plugin, which the hook below lets through, so nothing loops.
 async function closePanes($: EngineInterface, except?: string): Promise<void> {
   for (const p of PANES) if (p.id !== except) await $.ui.close({ id: p.id }).catch(() => undefined)
 }
 
+// Opens every tab, `id` last with the focus, which raises it. Says whether a surface draws it.
+async function showPane($: EngineInterface, id: string): Promise<boolean> {
+  for (const p of PANES) if (p.id !== id) await $.ui.open({ id: p.id, title: p.title, closeOnEscape: true })
+  const front = PANES.find((p) => p.id === id) ?? PANES[0]!
+  const opened = await $.ui.open({ id: front.id, title: front.title, focus: true, closeOnEscape: true })
+  return opened.isPlaced
+}
+
+// n and b: the next or previous tab. A pane that holds the keys can't hand the focus to another
+// open pane, so the window closes and opens again on the tab asked for.
+async function goTab($: EngineInterface, from: string, by: 1 | -1): Promise<void> {
+  const i = PANES.findIndex((p) => p.id === from)
+  const to = PANES[(i + by + PANES.length) % PANES.length]!
+  await closePanes($)
+  await showPane($, to.id)
+}
+
+// The tab-switch line every pane draws on top: where you are, and the two keys.
+const tabLine = (current: string): string =>
+  PANES.map((p) => (p.id === current ? `[${p.title.replace(/^bgh /, '')}]` : p.title.replace(/^bgh /, ''))).join('  ')
+
 // Key names follow the OS: alt + a on Linux and Windows, Option + a on a Mac.
 const helpText = (os: string): string => [
   'B3 Grammar Helper (bgh)',
   '  /bgh                 setup guide while something is missing, else settings',
-  '  /bgh setup-guide     what this machine still needs (macOS and Linux)',
-  '  /bgh settings        grammar, LLM route and model, delay, Langfuse, cache, ignored words',
+  '  /bgh install         what this machine still needs (macOS and Linux); also setup, setup-guide',
+  '  /bgh settings        grammar, LLM pass, delay, Langfuse, cache, ignored words',
+  '  /bgh providers       each LLM route: on or off, its model, the order they are tried',
+  '  in any tab           n next tab, b previous tab, q close',
   '  /bgh debug           versions, keys set, routes, models, accepted %, last trace, last check',
   '  /bgh test            run every route and Langfuse on a sample sentence; refetch model lists',
   '  /bgh status          opens bgh debug; a text summary where no tab fits',
@@ -393,7 +422,7 @@ export const register: Register = (on) => {
   let cache = new Map<string, CachedEdit[]>()
   let ignore = new Set<string>()
   let ignorePage = 0
-  // The route the pane's p row points at, which o switches on or off.
+  // The route the Providers tab has picked (1-9), which o, m, u and j act on.
   let providerAt = ''
   let spent = 0
   // What each provider listed, fetched at most every MODELS_TTL_MS; an error says why not.
@@ -718,14 +747,8 @@ export const register: Register = (on) => {
       await $.store.set(PREFS_KEY, prefs)
       await redraw()
     }
-    // The four panes open together as tabs, as /sl-settings does; the one asked for opens last
-    // with the focus, which raises it.
-    const show = async (id: string) => {
-      for (const p of PANES) if (p.id !== id) await $.ui.open({ id: p.id, title: p.title, closeOnEscape: true })
-      const front = PANES.find((p) => p.id === id)!
-      const opened = await $.ui.open({ id: front.id, title: front.title, focus: true, closeOnEscape: true })
-      return opened.isPlaced
-    }
+    // The panes open together as tabs, as /sl-settings does.
+    const show = (id: string) => showPane($, id)
 
     switch (verb.toLowerCase()) {
       case '': {
@@ -740,6 +763,10 @@ export const register: Register = (on) => {
         if (await show(id)) return { text: 'B3 Grammar Helper open. Esc closes it.' }
         return { text: settings() }
       }
+      case 'providers':
+        if (await show(PROVIDERS_PANE)) return { text: 'Providers open. Esc closes them.' }
+        return { text: settings() }
+      case 'install':
       case 'setup-guide':
       case 'setup':
         if (await show(SETUP_PANE)) return { text: 'Setup guide open. Esc closes it.' }
@@ -957,7 +984,8 @@ export const register: Register = (on) => {
     const now = Date.now()
     const redraw = () => void update($, revAtom, (n) => n + 1)
 
-    const step = (n: number, done: boolean, name: string, state: string, how: string[]) => (
+    // A step left to do shows how, and the button that does it or looks again, right under it.
+    const step = (n: number, done: boolean, name: string, state: string, how: string[], act?: ReturnType<typeof Button>) => (
       <Box key={`setup-${name}`} flexDirection="column" marginTop={1}>
         <Box flexDirection="row" columnGap={1}>
           <Text color={done ? 'success' : 'warning'}>{done ? ` \u{2713} ${n}.` : ` \u{2717} ${n}.`}</Text>
@@ -973,15 +1001,17 @@ export const register: Register = (on) => {
                 {`       ${line}`}
               </Text>
             ))}
+        {done || !act ? null : <Box paddingLeft={7}>{act}</Box>}
       </Box>
     )
 
     const allDone = Object.values(steps).every(Boolean)
     return (
       <Box flexDirection="column">
+        <Text key="tabs" bold wrap="truncate-end">{tabLine(SETUP_PANE)}</Text>
         <Text dimColor wrap="wrap">
           {allDone
-            ? 'All set on this machine. /bgh settings to tune it, /bgh test to try every route.'
+            ? 'All set on this machine. n opens settings, x tries every route.'
             : 'What this machine still needs, in order. Each line turns \u{2713} by itself once done.'}
         </Text>
         {commentedOnly(lastEnvFile, MUST_BE_LIVE).map((n) => (
@@ -991,46 +1021,8 @@ export const register: Register = (on) => {
         ))}
         {step(1, steps.harper, 'Harper', steps.harper ? `${harperVersion || 'found'}` : 'missing: only the LLM pass runs', [
           ...harperInstallAll(platform).map((o) => `${o.here ? '\u{25b8}' : ' '} ${o.label.padEnd(12)} ${o.cmd}${o.here ? '   \u{2190} this machine' : ''}`),
-          'then press h here to look again',
-        ])}
-        {step(
-          2,
-          steps.keys,
-          'API keys',
-          steps.keys ? `${keyed.join(', ')} \u{b7} ${envFile}` : 'none: Haiku on your Claude login runs meanwhile',
-          [
-            `open ${envFile} and fill in OPENROUTER_API_KEY, OPENAI_API_KEY, FIREWORKS_API_KEY or AMD_API_KEY`,
-            `this machine reads ${envFile} (B3_GRAMMAR_ENV_FILE or XDG_CONFIG_HOME move it)`,
-            'then press r here to reload it',
-          ],
-        )}
-        {step(
-          3,
-          steps.bound,
-          'keys',
-          steps.bound ? `apply ${applyKeys} \u{b7} ignore ${ignoreKeys}` : 'not bound: the band shows fixes, the keys do nothing',
-          [
-            `press k: binds apply and ignore in ${keybindingsPath}, ${keyName('alt+a', platform.os)} and ${keyName('alt+i', platform.os)} first`,
-            `a key another action holds stays with it, and the next one is tried (${keyName('alt+shift+a', platform.os)}, ${keyName('alt+shift+i', platform.os)})`,
-            'macOS: Option types \u{e5} unless the terminal sends it as Alt; bgh leaves terminal settings to you (Terminal: Use Option as Meta key)',
-          ],
-        )}
-        {step(
-          4,
-          !langfuseKeys(env) || !!lastTrace?.ok,
-          'Langfuse',
-          !langfuseKeys(env)
-            ? 'optional, no keys'
-            : !prefs.langfuse
-              ? 'keys set, tracing switched off (settings t)'
-              : `last trace ${traceLine(lastTrace, now)}`,
-          lastTrace && !lastTrace.ok
-            ? lastTrace.detail === 'HTTP 401'
-              ? [langfuse401(langfuse?.baseUrl ?? langfuseKeys(env)?.baseUrl ?? 'https://cloud.langfuse.com')]
-              : ['check LANGFUSE_BASE_URL and the network, then /bgh test']
-            : ['type an English sentence and wait, or run /bgh test'],
-        )}
-        <Box flexDirection="row" columnGap={2} marginTop={1}>
+          'then press h to look again',
+        ],
           <Button
             key="h"
             label="look for harper"
@@ -1048,7 +1040,61 @@ export const register: Register = (on) => {
                 })
                 .finally(redraw)
             }}
-          />
+          />,
+        )}
+        {step(
+          2,
+          steps.keys,
+          'API keys',
+          steps.keys ? `${keyed.join(', ')} \u{b7} ${envFile}` : 'none: Haiku on your Claude login runs meanwhile',
+          [
+            `open ${envFile} and fill in OPENROUTER_API_KEY, OPENAI_API_KEY, FIREWORKS_API_KEY or AMD_API_KEY`,
+            'or add any OpenAI-compatible provider: BGH_PROVIDER_<NAME>_BASE_URL, _MODEL, _API_KEY',
+            `this machine reads ${envFile} (B3_GRAMMAR_ENV_FILE or XDG_CONFIG_HOME move it)`,
+            'then press r to reload it',
+          ],
+        )}
+        {step(
+          3,
+          steps.bound,
+          'shortcuts',
+          steps.bound ? `apply ${applyKeys} \u{b7} ignore ${ignoreKeys}` : 'not bound: the band shows fixes, the keys do nothing',
+          [
+            `press k: binds apply and ignore in ${keybindingsPath}, ${keyName('alt+a', platform.os)} and ${keyName('alt+i', platform.os)} first`,
+            `a key another action holds stays with it, and the next one is tried (${keyName('alt+shift+a', platform.os)}, ${keyName('alt+shift+i', platform.os)})`,
+            'macOS: Option types \u{e5} unless the terminal sends it as Alt; bgh leaves terminal settings to you (Terminal: Use Option as Meta key)',
+          ],
+          <Button
+            key="k"
+            label="bind keys"
+            hotkey="k"
+            plain
+            onPress={() => {
+              void setUpKeys($, keysPlace())
+                .then((r) => $.ui.toast(keysBound(r)))
+                .catch((err) => {
+                  keysReport = [`\u{2717} ${String(err).slice(0, 120)}`]
+                })
+                .finally(redraw)
+            }}
+          />,
+        )}
+        {step(
+          4,
+          !langfuseKeys(env) || !!lastTrace?.ok,
+          'Langfuse',
+          !langfuseKeys(env)
+            ? 'optional, no keys'
+            : !prefs.langfuse
+              ? 'keys set, tracing switched off (settings t)'
+              : `last trace ${traceLine(lastTrace, now)}`,
+          lastTrace && !lastTrace.ok
+            ? lastTrace.detail === 'HTTP 401'
+              ? [langfuse401(langfuse?.baseUrl ?? langfuseKeys(env)?.baseUrl ?? 'https://cloud.langfuse.com')]
+              : ['check LANGFUSE_BASE_URL and the network, then /bgh test']
+            : ['type an English sentence and wait, or run /bgh test'],
+        )}
+        <Box flexDirection="row" columnGap={2} marginTop={1}>
           <Button
             key="r"
             label="reload keys"
@@ -1070,20 +1116,6 @@ export const register: Register = (on) => {
                 })
             }}
           />
-          <Button
-            key="k"
-            label="bind keys"
-            hotkey="k"
-            plain
-            onPress={() => {
-              void setUpKeys($, keysPlace())
-                .then((r) => $.ui.toast(keysBound(r)))
-                .catch((err) => {
-                  keysReport = [`\u{2717} ${String(err).slice(0, 120)}`]
-                })
-                .finally(redraw)
-            }}
-          />
           <Button key="x" label="test every route" hotkey="x" plain onPress={() => void $.command.run({ command: 'bgh', args: 'test' }).catch(() => undefined)} />
         </Box>
         {keysReport.map((line, i) => (
@@ -1091,7 +1123,11 @@ export const register: Register = (on) => {
             {` ${line}`}
           </Text>
         ))}
-        <Button key="close" label="close" hotkey="q" plain onPress={() => void closePanes($)} />
+        <Box key="footer" flexDirection="row" columnGap={2} flexWrap="wrap" marginTop={1}>
+          <Button key="tab-next" label="next tab" hotkey="n" plain onPress={() => void goTab($, SETUP_PANE, 1)} />
+          <Button key="tab-back" label="previous tab" hotkey="b" plain onPress={() => void goTab($, SETUP_PANE, -1)} />
+          <Button key="close" label="close" hotkey="q" plain onPress={() => void closePanes($)} />
+        </Box>
       </Box>
     )
   })
@@ -1119,17 +1155,7 @@ export const register: Register = (on) => {
       redraw()
     }
 
-    const routes = availableRoutes(env)
-    const firstRoute: Route = prefs.first !== 'auto' ? prefs.first : (hops[0]?.route ?? 'claude')
-    const firstList = firstRoute === 'claude' ? undefined : listed[firstRoute]
-    const isGone = (m: string) => !!firstList && !firstList.some((l) => l.id === m)
-    const allChoices = modelChoicesOf(firstRoute, env)
-    const choices = allChoices.filter((m) => !isGone(m))
-    const newer = firstRoute === 'openrouter' ? newerSibling(hops.find((h) => h.route === firstRoute)?.model ?? '', firstList) : undefined
-    const firstModel = prefs.models[firstRoute] ?? hops.find((h) => h.route === firstRoute)?.model ?? choices[0] ?? ''
     const onOff = (b: boolean) => (b ? 'on' : 'off')
-    const pointed = routes.includes(providerAt) ? providerAt : (routes[0] ?? 'claude')
-    const routeStates = routes.map((r) => `${r} ${onOff(!prefs.off.includes(r))}`).join(' \u{b7} ')
     const shown = pageOf(ignore, ignorePage)
     ignorePage = shown.page
     const words = shown.words
@@ -1137,6 +1163,7 @@ export const register: Register = (on) => {
 
     return (
       <Box flexDirection="column">
+        <Text key="tabs" bold wrap="truncate-end">{tabLine(SETTINGS_PANE)}</Text>
         <Text dimColor wrap="wrap">
           A key changes its setting, kept across sessions. API keys stay in the .env file.
         </Text>
@@ -1155,29 +1182,15 @@ export const register: Register = (on) => {
           setPrefs({ llm: !prefs.llm })
           save()
         })}
-        {row('f', 'first', prefs.first, prefs.first !== 'auto', `route tried first \u{b7} can run: ${routes.join(', ')}`, () => {
-          setPrefs({ first: cycle<Route | 'auto'>(['auto', ...routes], prefs.first) })
-          save()
-        })}
-        {row('m', 'model', modelName(firstModel), !!prefs.models[firstRoute], `${firstRoute}: ${allChoices.map((m) => `${modelName(m)}${isGone(m) ? ' (gone)' : ''}`).join(', ')}${newer ? ` \u{b7} newer: ${modelName(newer)}` : ''}`, () => {
-          if (!choices.length) return
-          setPrefs({ models: { ...prefs.models, [firstRoute]: cycle(choices, firstModel) } })
-          save()
-        })}
-        {row('p', 'provider', `${pointed} ${onOff(!prefs.off.includes(pointed))}`, !prefs.off.includes(pointed), `next route \u{b7} ${routeStates}`, () => {
-          providerAt = cycle(routes, pointed)
-          redraw()
-        })}
-        {row('o', 'switch', prefs.off.includes(pointed) ? 'turn on' : 'turn off', true, `${pointed} on or off; its key stays in the .env file`, () => {
-          setPrefs({ off: prefs.off.includes(pointed) ? prefs.off.filter((r) => r !== pointed) : [...prefs.off, pointed] })
-          save()
-        })}
         {row('d', 'delay', `${prefs.llmDelayMs} ms`, true, 'pause after typing before the LLM is asked', () => {
           setPrefs({ llmDelayMs: cycle(LLM_DELAYS, prefs.llmDelayMs) })
           save()
         })}
         <Text dimColor wrap="truncate-end">
           {`  chain   ${llmLine}`}
+        </Text>
+        <Text dimColor wrap="wrap">
+          {'  routes, their models and their order: the providers tab (n)'}
         </Text>
         <Box marginTop={1}>
           <Text bold>Tracing and cost</Text>
@@ -1225,7 +1238,102 @@ export const register: Register = (on) => {
             <Button key="ign-next" label="next page" hotkey="]" plain onPress={() => { ignorePage = (shown.page + 1) % shown.pages; redraw() }} />
           </Box>
         ) : null}
-        <Button key="close" label="close" hotkey="q" plain onPress={() => void closePanes($)} />
+        <Box key="footer" flexDirection="row" columnGap={2} flexWrap="wrap" marginTop={1}>
+          <Button key="tab-next" label="next tab" hotkey="n" plain onPress={() => void goTab($, SETTINGS_PANE, 1)} />
+          <Button key="tab-back" label="previous tab" hotkey="b" plain onPress={() => void goTab($, SETTINGS_PANE, -1)} />
+          <Button key="close" label="close" hotkey="q" plain onPress={() => void closePanes($)} />
+        </Box>
+      </Box>
+    )
+  })
+
+  // One row per route, in the order the chain tries them. A digit picks a row; o, m, u and d act
+  // on the picked one, so every route's switch, model and place sit on one screen.
+  on('ui.render', { component: 'Pane', requestId: PROVIDERS_PANE }, async ($, e) => {
+    await read($, revAtom)
+    const { Box, Text, Button } = $.ui.resolve(e)
+    const narrow = e.props.bodyColumns < 70
+    const redraw = () => void update($, revAtom, (n) => n + 1)
+    const save = () => {
+      void $.store.set(PREFS_KEY, prefs).catch(() => undefined)
+      redraw()
+    }
+    const order = routeOrder(env, prefs)
+    const picked = order.includes(providerAt) ? providerAt : (order[0] ?? 'claude')
+    const listOf = (r: Route) => (r === 'claude' ? undefined : listed[r])
+    const goneIn = (r: Route, m: string) => !!listOf(r) && !listOf(r)!.some((l) => l.id === m)
+    const modelOf = (r: Route) => prefs.models[r] ?? hops.find((h) => h.route === r)?.model ?? modelChoicesOf(r, env)[0] ?? ''
+    const statusOf = (r: Route): { text: string; bad: boolean } => {
+      if (r === 'claude') return { text: 'your Claude login', bad: false }
+      if (isBuiltin(r) && !env[keyNameOf(r, env)]?.trim()) return { text: `no ${keyNameOf(r, env)} in the .env file`, bad: true }
+      const err = listErrors[r]
+      if (err) return { text: `model list failed: ${err}`, bad: true }
+      const list = listOf(r)
+      if (!list) return { text: 'model list not fetched yet', bad: false }
+      return goneIn(r, modelOf(r)) ? { text: `${list.length} listed \u{b7} model gone`, bad: true } : { text: `${list.length} listed`, bad: false }
+    }
+    const pickedOn = !prefs.off.includes(picked)
+    const choices = modelChoicesOf(picked, env).filter((m) => !goneIn(picked, m))
+
+    return (
+      <Box flexDirection="column">
+        <Text key="tabs" bold wrap="truncate-end">{tabLine(PROVIDERS_PANE)}</Text>
+        <Text dimColor wrap="wrap">
+          Tried top to bottom; the first that answers wins. Keys and new providers go in the .env file.
+        </Text>
+        <Box marginTop={1} flexDirection="column">
+          {order.slice(0, 9).map((r, i) => {
+            const isOn = !prefs.off.includes(r)
+            const st = statusOf(r)
+            return (
+              <Box key={`route-${r}`} flexDirection="row" columnGap={1}>
+                <Text>{r === picked ? '\u{25b8}' : ' '}</Text>
+                <Button key={`pick-${r}`} label={r.padEnd(11)} hotkey={String(i + 1)} plain onPress={() => { providerAt = r; redraw() }} />
+                <Text color={isOn ? 'suggestion' : undefined} dimColor={!isOn}>
+                  {(isOn ? 'on' : 'off').padEnd(4)}
+                </Text>
+                <Text dimColor={!isOn} wrap="truncate-end">
+                  {modelName(modelOf(r)).padEnd(narrow ? 0 : 24)}
+                </Text>
+                {narrow ? null : (
+                  <Text color={st.bad ? 'warning' : undefined} dimColor={!st.bad} wrap="truncate-end">
+                    {st.text}
+                  </Text>
+                )}
+              </Box>
+            )
+          })}
+        </Box>
+        <Box marginTop={1} flexDirection="row" columnGap={2} flexWrap="wrap">
+          <Button key="toggle" label={pickedOn ? `turn ${picked} off` : `turn ${picked} on`} hotkey="o" plain onPress={() => {
+            setPrefs({ off: pickedOn ? [...prefs.off, picked] : prefs.off.filter((r) => r !== picked) })
+            save()
+          }} />
+          <Button key="model" label="next model" hotkey="m" plain onPress={() => {
+            if (choices.length < 2) return
+            setPrefs({ models: { ...prefs.models, [picked]: cycle(choices, modelOf(picked)) } })
+            save()
+          }} />
+          <Button key="up" label="move up" hotkey="u" plain onPress={() => {
+            setPrefs({ order: moveRoute(order, picked, -1) })
+            save()
+          }} />
+          <Button key="down" label="move down" hotkey="d" plain onPress={() => {
+            setPrefs({ order: moveRoute(order, picked, 1) })
+            save()
+          }} />
+        </Box>
+        <Text dimColor wrap="wrap">
+          {`${picked}: ${modelChoicesOf(picked, env).map((m) => `${modelName(m)}${goneIn(picked, m) ? ' (gone)' : ''}`).join(', ') || 'no models'}`}
+        </Text>
+        <Box marginTop={1} flexDirection="row" columnGap={2}>
+          <Button key="x" label="test every route" hotkey="x" plain onPress={() => void $.command.run({ command: 'bgh', args: 'test' }).catch(() => undefined)} />
+        </Box>
+        <Box key="footer" flexDirection="row" columnGap={2} flexWrap="wrap" marginTop={1}>
+          <Button key="tab-next" label="next tab" hotkey="n" plain onPress={() => void goTab($, PROVIDERS_PANE, 1)} />
+          <Button key="tab-back" label="previous tab" hotkey="b" plain onPress={() => void goTab($, PROVIDERS_PANE, -1)} />
+          <Button key="close" label="close" hotkey="q" plain onPress={() => void closePanes($)} />
+        </Box>
       </Box>
     )
   })
@@ -1245,6 +1353,7 @@ export const register: Register = (on) => {
     const keysSet = KNOWN_ENV.filter((k) => env[k]?.trim())
     return (
       <Box flexDirection="column">
+        <Text key="tabs" bold wrap="truncate-end">{tabLine(DEBUG_PANE)}</Text>
         <Text bold>This machine</Text>
         {kv('version', `${RELEASE} on ${host} \u{b7} ${platform.os} ${platform.distro} ${platform.arch}`)}
         {kv('harper', harperOk ? harperVersion || 'found' : 'missing', !harperOk)}
@@ -1319,7 +1428,11 @@ export const register: Register = (on) => {
           <Button key="x" label="test every route" hotkey="x" plain onPress={() => void $.command.run({ command: 'bgh', args: 'test' }).catch(() => undefined)} />
           <Button key="u" label="refresh" hotkey="u" plain onPress={redraw} />
         </Box>
-        <Button key="close" label="close" hotkey="q" plain onPress={() => void closePanes($)} />
+        <Box key="footer" flexDirection="row" columnGap={2} flexWrap="wrap" marginTop={1}>
+          <Button key="tab-next" label="next tab" hotkey="n" plain onPress={() => void goTab($, DEBUG_PANE, 1)} />
+          <Button key="tab-back" label="previous tab" hotkey="b" plain onPress={() => void goTab($, DEBUG_PANE, -1)} />
+          <Button key="close" label="close" hotkey="q" plain onPress={() => void closePanes($)} />
+        </Box>
       </Box>
     )
   })
@@ -1337,10 +1450,12 @@ export const register: Register = (on) => {
     )
     return (
       <Box flexDirection="column">
+        <Text key="tabs" bold wrap="truncate-end">{tabLine(HELP_PANE)}</Text>
         <Text bold>Commands</Text>
-        {line('/bgh', 'setup guide while something is missing, else settings')}
-        {line('/bgh setup-guide', 'what this machine still needs, macOS and Linux side by side')}
-        {line('/bgh settings', 'grammar, LLM route and model, delay, Langfuse, cache, ignored words')}
+        {line('/bgh', 'install while something is missing, else settings')}
+        {line('/bgh install', 'what this machine still needs, macOS and Linux side by side (also setup)')}
+        {line('/bgh settings', 'grammar, LLM pass, delay, Langfuse, cache, ignored words')}
+        {line('/bgh providers', 'each LLM route: on or off, its model, the order they are tried')}
         {line('/bgh debug', 'versions, keys set (names only), routes, models, accepted %, last trace, last check')}
         {line('/bgh test', 'every route and Langfuse on a sample sentence, model lists refetched, live in bgh debug')}
         {line('/bgh status', 'opens bgh debug')}
@@ -1358,16 +1473,22 @@ export const register: Register = (on) => {
         <Box marginTop={1}>
           <Text bold>In the tabs</Text>
         </Box>
-        {line('bgh setup', 'h look for harper \u{b7} r reload keys \u{b7} x test every route')}
-        {line('bgh settings', 'g grammar \u{b7} l llm \u{b7} f first route \u{b7} m model \u{b7} d delay \u{b7} t langfuse \u{b7} c cache \u{b7} 1\u{2013}9 un-ignore \u{b7} [ ] page')}
-        {line('bgh debug', 'x test every route \u{b7} u refresh')}
-        {line('Tab, Esc', 'Tab walks the buttons; Esc closes the tabs')}
+        {line('every tab', 'n next tab \u{b7} b previous tab \u{b7} q close \u{b7} Esc closes too')}
+        {line('install', 'h look for harper \u{b7} r reload keys \u{b7} k bind shortcuts \u{b7} x test every route')}
+        {line('settings', 'g grammar \u{b7} l llm \u{b7} d delay \u{b7} t langfuse \u{b7} c cache \u{b7} 1\u{2013}9 un-ignore \u{b7} [ ] page')}
+        {line('providers', '1\u{2013}9 pick a route \u{b7} o on or off \u{b7} m next model \u{b7} u move up \u{b7} d move down \u{b7} x test')}
+        {line('debug', 'x test every route \u{b7} u refresh')}
+        {line('Tab', 'walks the buttons of the tab in view')}
         <Box marginTop={1}>
           <Text dimColor wrap="wrap">
             {`B3 Grammar Helper ${RELEASE} \u{b7} keys in ${envFile}`}
           </Text>
         </Box>
-        <Button key="close" label="close" hotkey="q" plain onPress={() => void closePanes($)} />
+        <Box key="footer" flexDirection="row" columnGap={2} flexWrap="wrap" marginTop={1}>
+          <Button key="tab-next" label="next tab" hotkey="n" plain onPress={() => void goTab($, HELP_PANE, 1)} />
+          <Button key="tab-back" label="previous tab" hotkey="b" plain onPress={() => void goTab($, HELP_PANE, -1)} />
+          <Button key="close" label="close" hotkey="q" plain onPress={() => void closePanes($)} />
+        </Box>
       </Box>
     )
   })

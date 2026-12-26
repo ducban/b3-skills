@@ -52,6 +52,8 @@ import {
   addTally,
   liveModel,
   successorOf,
+  routeOrder,
+  moveRoute,
   customProviders,
   modelChoicesOf,
   newerSibling,
@@ -303,6 +305,16 @@ describe('settings pane prefs', () => {
     expect(local.url).toBe('http://localhost:11434/v1/chat/completions')
     expect(local.headers.Authorization).toBeUndefined()
     expect(chain(env, { ...DEFAULT_PREFS, first: 'my-box', models: { 'my-box': 'gemma4' } })[0]?.route).toBe('my-box')
+  })
+  test('the Providers tab order wins, and moving a route swaps it with its neighbour', () => {
+    const env = { OPENROUTER_API_KEY: 'r', OPENAI_API_KEY: 'o', B3_GRAMMAR_PROVIDER: 'openai' }
+    expect(routeOrder(env)).toEqual(['openai', 'openrouter', 'fireworks', 'amd', 'claude'])
+    const prefs = { ...DEFAULT_PREFS, order: ['claude', 'openrouter'] }
+    expect(routeOrder(env, prefs)).toEqual(['claude', 'openrouter', 'openai', 'fireworks', 'amd'])
+    expect(chain(env, prefs).map((h) => h.route)).toEqual(['claude', 'openrouter', 'openai'])
+    expect(moveRoute(['a', 'b', 'c'], 'b', -1)).toEqual(['b', 'a', 'c'])
+    expect(moveRoute(['a', 'b', 'c'], 'c', 1)).toEqual(['a', 'b', 'c'])
+    expect(readPrefs({ order: ['amd', 'amd', 'Bad'] }).order).toEqual(['amd'])
   })
   test('every built-in route takes <ROUTE>_BASE_URL', () => {
     expect(baseUrlOf('openai', { OPENAI_BASE_URL: 'https://proxy.test/v1/' })).toBe('https://proxy.test/v1')
