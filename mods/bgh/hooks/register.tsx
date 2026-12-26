@@ -85,7 +85,7 @@ import {
   type Usage,
 } from './core'
 
-const RELEASE = '0.14.0'
+const RELEASE = '0.14.1'
 const HARPER_DELAY_MS = 300
 const HOP_TIMEOUT_MS = 6000
 // Model lists, Langfuse scores and traces: none should hold a command or a tab open for long.
@@ -101,13 +101,14 @@ const PROVIDERS_PANE = 'bgh-providers'
 const DEBUG_PANE = 'bgh-debug'
 const HELP_PANE = 'bgh-help'
 // Tab order, which n and b walk. The setup guide is titled install: it is what this machine still
-// needs, where settings is how the check behaves once it runs.
+// needs, where settings is how the check behaves once it runs. The engine draws the tab row with
+// the plain names; each tab's body opens with 'BGH > <Name>', which says whose tabs they are.
 const PANES = [
-  { id: SETUP_PANE, title: 'bgh install' },
-  { id: SETTINGS_PANE, title: 'bgh settings' },
-  { id: PROVIDERS_PANE, title: 'bgh providers' },
-  { id: DEBUG_PANE, title: 'bgh debug' },
-  { id: HELP_PANE, title: 'bgh help' },
+  { id: SETUP_PANE, title: 'install' },
+  { id: SETTINGS_PANE, title: 'settings' },
+  { id: PROVIDERS_PANE, title: 'providers' },
+  { id: DEBUG_PANE, title: 'debug' },
+  { id: HELP_PANE, title: 'help' },
 ]
 const PANE_IDS = new Set(PANES.map((p) => p.id))
 
@@ -134,24 +135,26 @@ async function goTab($: EngineInterface, from: string, by: 1 | -1): Promise<void
   await showPane($, to.id)
 }
 
-// The tab-switch line every pane draws on top: where you are, and the two keys.
-const tabLine = (current: string): string =>
-  PANES.map((p) => (p.id === current ? `[${p.title.replace(/^bgh /, '')}]` : p.title.replace(/^bgh /, ''))).join('  ')
+// The heading every tab opens with: 'BGH > Providers'.
+const tabLine = (current: string): string => {
+  const title = PANES.find((p) => p.id === current)?.title ?? ''
+  return `BGH > ${title.charAt(0).toUpperCase()}${title.slice(1)}`
+}
 
 // Key names follow the OS: alt + a on Linux and Windows, Option + a on a Mac.
 const helpText = (os: string): string => [
   'B3 Grammar Helper (bgh)',
-  '  /bgh                 setup guide while something is missing, else settings',
+  '  /bgh                 install while something is missing, else settings',
   '  /bgh install         what this machine still needs (macOS and Linux); also setup, setup-guide',
   '  /bgh settings        grammar, LLM pass, delay, Langfuse, cache, ignored words',
   '  /bgh providers       each LLM route: on or off, its model, the order they are tried',
   '  in any tab           n next tab, b previous tab, q close',
   '  /bgh debug           versions, keys set, routes, models, accepted %, last trace, last check',
   '  /bgh test            run every route and Langfuse on a sample sentence; refetch model lists',
-  '  /bgh status          opens bgh debug; a text summary where no tab fits',
+  '  /bgh status          opens the debug tab; a text summary where no tab fits',
   '  /bgh on | off        switch checking on or off',
   '  /bgh reload          read the keys file again',
-  `  /bgh keys            bind apply and ignore: ${keyName('alt+a', os)} and ${keyName('alt+i', os)}, else ${keyName('alt+shift+a', os)} and ${keyName('alt+shift+i', os)} (setup key k)`,
+  `  /bgh keys            bind apply and ignore: ${keyName('alt+a', os)} and ${keyName('alt+i', os)}, else ${keyName('alt+shift+a', os)} and ${keyName('alt+shift+i', os)} (k on the install tab)`,
   '  /bgh ignore <word>   never flag this word; unignore <word> undoes it; ignored lists them',
   '  /bgh clear-cache     forget the remembered LLM answers',
   '  /bgh help            this list',
@@ -377,7 +380,7 @@ async function setUpKeys($: EngineInterface, p: KeysPlace): Promise<{ lines: Key
 // "Grammar keys: bound" for the toast.
 function keysSummary(lines: KeyLine[]): string {
   if (lines.some((l) => l.status === 'failed')) return 'Grammar keys: could not write keybindings.json'
-  if (lines.some((l) => l.status === 'manual')) return 'Grammar keys: one needs a hand, see the setup guide'
+  if (lines.some((l) => l.status === 'manual')) return 'Grammar keys: one needs a hand, see the install tab'
   return lines.some((l) => l.status === 'set') ? 'Grammar keys: bound' : 'Grammar keys: bound already'
 }
 
@@ -687,7 +690,7 @@ export const register: Register = (on) => {
     await $.command.register({
       name: 'bgh',
       description: 'B3 Grammar Helper: grammar ghost text in the prompt. /bgh help lists every command',
-      argumentHint: 'setup-guide | settings | debug | test | status | on | off | reload | keys | ignore <word> | help',
+      argumentHint: 'install | settings | providers | debug | test | status | on | off | reload | keys | ignore <word> | help',
       immediate: true,
     })
     // Clears the line earlier versions pinned under the prompt.
@@ -778,7 +781,7 @@ export const register: Register = (on) => {
         if (await show(DEBUG_PANE)) return { text: 'Debug open. Esc closes it.' }
         return { text: debugText() }
       case 'status':
-        if (await show(DEBUG_PANE)) return { text: 'Status is the bgh debug tab. Esc closes it.' }
+        if (await show(DEBUG_PANE)) return { text: 'Status is the debug tab. Esc closes it.' }
         return { text: settings() }
       case 'help':
         if (await show(HELP_PANE)) return { text: 'Help open. Esc closes it.' }
@@ -820,7 +823,7 @@ export const register: Register = (on) => {
       {
         // The whole list as text every time: the pane shows nine a page, this is the one place to read it all.
         const list = ignore.size ? `${ignore.size} ignored: ${[...ignore].sort().join(', ')}` : 'Nothing ignored yet.'
-        if (await show(SETTINGS_PANE)) return { text: `${list}\nIn bgh settings, 1\u{2013}9 takes one off and [ ] turn the page.` }
+        if (await show(SETTINGS_PANE)) return { text: `${list}\nOn the settings tab, 1\u{2013}9 takes one off and [ ] turn the page.` }
         return { text: list }
       }
       case 'keys': {
@@ -923,7 +926,7 @@ export const register: Register = (on) => {
         }
         if (shown) {
           const good = results.filter((r) => r.ok).length
-          return { text: `Test: ${good} of ${results.length} \u{2713}. Details in the bgh debug tab.` }
+          return { text: `Test: ${good} of ${results.length} \u{2713}. Details on the debug tab.` }
         }
         for (const r of results) lines.push(`${r.ok ? '\u{2713}' : '\u{2717}'} ${r.name.padEnd(28)} ${String(r.ms).padStart(5)} ms  ${r.detail}`)
         return { text: lines.join('\n') }
@@ -1008,7 +1011,9 @@ export const register: Register = (on) => {
     const allDone = Object.values(steps).every(Boolean)
     return (
       <Box flexDirection="column">
-        <Text key="tabs" bold wrap="truncate-end">{tabLine(SETUP_PANE)}</Text>
+        <Box key="tabs" marginBottom={1}>
+          <Text bold color="suggestion" wrap="truncate-end">{tabLine(SETUP_PANE)}</Text>
+        </Box>
         <Text dimColor wrap="wrap">
           {allDone
             ? 'All set on this machine. n opens settings, x tries every route.'
@@ -1163,7 +1168,9 @@ export const register: Register = (on) => {
 
     return (
       <Box flexDirection="column">
-        <Text key="tabs" bold wrap="truncate-end">{tabLine(SETTINGS_PANE)}</Text>
+        <Box key="tabs" marginBottom={1}>
+          <Text bold color="suggestion" wrap="truncate-end">{tabLine(SETTINGS_PANE)}</Text>
+        </Box>
         <Text dimColor wrap="wrap">
           A key changes its setting, kept across sessions. API keys stay in the .env file.
         </Text>
@@ -1277,7 +1284,9 @@ export const register: Register = (on) => {
 
     return (
       <Box flexDirection="column">
-        <Text key="tabs" bold wrap="truncate-end">{tabLine(PROVIDERS_PANE)}</Text>
+        <Box key="tabs" marginBottom={1}>
+          <Text bold color="suggestion" wrap="truncate-end">{tabLine(PROVIDERS_PANE)}</Text>
+        </Box>
         <Text dimColor wrap="wrap">
           Tried top to bottom; the first that answers wins. Keys and new providers go in the .env file.
         </Text>
@@ -1353,7 +1362,9 @@ export const register: Register = (on) => {
     const keysSet = KNOWN_ENV.filter((k) => env[k]?.trim())
     return (
       <Box flexDirection="column">
-        <Text key="tabs" bold wrap="truncate-end">{tabLine(DEBUG_PANE)}</Text>
+        <Box key="tabs" marginBottom={1}>
+          <Text bold color="suggestion" wrap="truncate-end">{tabLine(DEBUG_PANE)}</Text>
+        </Box>
         <Text bold>This machine</Text>
         {kv('version', `${RELEASE} on ${host} \u{b7} ${platform.os} ${platform.distro} ${platform.arch}`)}
         {kv('harper', harperOk ? harperVersion || 'found' : 'missing', !harperOk)}
@@ -1450,7 +1461,9 @@ export const register: Register = (on) => {
     )
     return (
       <Box flexDirection="column">
-        <Text key="tabs" bold wrap="truncate-end">{tabLine(HELP_PANE)}</Text>
+        <Box key="tabs" marginBottom={1}>
+          <Text bold color="suggestion" wrap="truncate-end">{tabLine(HELP_PANE)}</Text>
+        </Box>
         <Text bold>Commands</Text>
         {line('/bgh', 'install while something is missing, else settings')}
         {line('/bgh install', 'what this machine still needs, macOS and Linux side by side (also setup)')}
@@ -1462,8 +1475,9 @@ export const register: Register = (on) => {
         {line('/bgh help', 'this tab')}
         {line('/bgh on | off', 'switch checking on or off')}
         {line('/bgh reload', 'read the keys file again')}
+        {line('/bgh keys', 'bind apply and ignore in keybindings.json, as k on the install tab does')}
         {line('/bgh ignore <word>', 'never flag this word (unignore <word> undoes it)')}
-        {line('/bgh ignored', 'prints the whole list and opens bgh settings')}
+        {line('/bgh ignored', 'prints the whole list and opens the settings tab')}
         {line('/bgh clear-cache', 'forget the remembered LLM answers')}
         <Box marginTop={1}>
           <Text bold>In the prompt</Text>

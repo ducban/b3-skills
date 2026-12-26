@@ -71,17 +71,17 @@ On a Mac these are Option keys, and Option types `å` unless the terminal sends 
 | `/bgh settings` | grammar, LLM pass, delay, Langfuse, cache, ignored words |
 | `/bgh providers` | each LLM route on one screen: on or off, its model, the order they're tried |
 | `/bgh debug` | versions, which keys are set (names only), routes, model lists, accepted % per model, last trace, last check with timings |
-| `/bgh test` | runs every route and Langfuse once on a sample sentence; each row in `bgh debug` shows `testing…` and turns ✓ or ✗ with its time; the model lists are fetched again |
-| `/bgh status` | opens `bgh debug` |
+| `/bgh test` | runs every route and Langfuse once on a sample sentence; each row on the debug tab shows `testing…` and turns ✓ or ✗ with its time; the model lists are fetched again |
+| `/bgh status` | opens the debug tab |
 | `/bgh on`, `off` | switch checking on or off |
 | `/bgh reload` | read the keys file again |
 | `/bgh keys` | bind apply and ignore: alt+a and alt+i, else alt+shift+a and alt+shift+i; same as `k` on the install tab |
 | `/bgh ignore <word>`, `unignore <word>` | add to or take off the ignore list |
-| `/bgh ignored` | prints the whole list, then opens `bgh settings` |
+| `/bgh ignored` | prints the whole list, then opens the settings tab |
 | `/bgh clear-cache` | forget the remembered LLM answers |
-| `/bgh help` | the `bgh help` tab: every command and every key |
+| `/bgh help` | the help tab: every command and every key |
 
-Commands you read open a pane; the five open together as tabs (`install`, `settings`, `providers`, `debug`, `help`), the one you asked for in front. The top line names them and brackets the one in view. Every tab ends with the same three keys: `n` next tab, `b` previous tab, `q` close all. Esc closes them too. The arrows scroll a long tab; left and right belong to Claude Code. Commands that do one thing (`on`, `off`, `reload`, `ignore`, `unignore`, `clear-cache`) stay text and pop a toast. Where a pane can't be drawn, every command answers in text instead.
+Commands you read open a pane; the five open together as tabs (`install`, `settings`, `providers`, `debug`, `help`), the one you asked for in front. Each tab opens with a heading that says whose tab it is, such as `BGH > Providers`. Every tab ends with the same three keys: `n` next tab, `b` previous tab, `q` close all. Esc closes them too. The arrows scroll a long tab; left and right belong to Claude Code. Commands that do one thing (`on`, `off`, `reload`, `ignore`, `unignore`, `clear-cache`) stay text and pop a toast. Where a pane can't be drawn, every command answers in text instead.
 
 ### Install
 
@@ -153,7 +153,7 @@ API keys never go in the pane. Put them in the environment or in the keys file f
 | `OPENROUTER_BASE_URL`, `OPENAI_BASE_URL`, `FIREWORKS_BASE_URL` | Move a route to another endpoint, such as a proxy; blank means the provider's own |
 | `BGH_PROVIDER_<NAME>_BASE_URL`, `_MODEL`, `_API_KEY` | Add a provider: any OpenAI-compatible endpoint, tried after the built-ins. `<NAME>` is yours (`GROQ`, `MY_BOX`) and becomes the route `groq`, `my-box`. `_MODEL` takes one model or several split by commas, the first the default. `_API_KEY` may stay unset for a server that takes none. The route runs once `_BASE_URL` and `_MODEL` are set |
 | `B3_GRAMMAR_PROVIDER` | Route to put first when the pane says `auto` |
-| `B3_GRAMMAR_MODEL` | Model of the first route when the pane hasn't picked one |
+| `B3_GRAMMAR_MODEL` | Model of the first route when the providers tab hasn't picked one |
 | `B3_GRAMMAR_LLM=off` | Harper only, whatever the pane says |
 | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` | Tracing, only when both keys are set. The draft text is sent |
 
