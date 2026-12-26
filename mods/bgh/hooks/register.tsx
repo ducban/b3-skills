@@ -82,7 +82,7 @@ import {
   type Usage,
 } from './core'
 
-const RELEASE = '0.11.4'
+const RELEASE = '0.11.5'
 const HARPER_DELAY_MS = 300
 const HOP_TIMEOUT_MS = 6000
 // Model lists, Langfuse scores and traces: none should hold a command or a tab open for long.
@@ -417,7 +417,8 @@ export const register: Register = (on) => {
     hops = chain(env, prefs).map((h) => {
       if (h.route === 'claude') return h
       const live = liveModel(h.route, h.model, listed[h.route])
-      if (live.gone) goneNotes.push(`${h.route} ${modelName(h.model)} \u{2192} ${modelName(live.model)}`)
+      // No listed pick to stand in: say so, rather than 'x → x'.
+      if (live.gone) goneNotes.push(live.model === h.model ? `${h.route} ${modelName(h.model)} (no listed pick; press m in /bgh)` : `${h.route} ${modelName(h.model)} \u{2192} ${modelName(live.model)}`)
       return { ...h, model: live.model }
     })
     langfuse = prefs.langfuse ? langfuseKeys(env) : undefined

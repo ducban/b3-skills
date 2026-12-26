@@ -51,14 +51,37 @@ const PROTECTED: RegExp[] = [
   /\{\{?[^}\n]*\}?\}/g,
   /\b[a-z]+[A-Z]\w*\b/g, // camelCase identifiers
   /\b\w+_\w+\b/g, // snake_case identifiers
+  // Acronyms, PRD or APIs: Harper reads PRD as a misspelt PTO (26/12/2026).
+  /\b[A-Z][A-Z0-9]{1,7}s?\b/g,
 ]
+
+// Vietnamese typed without its marks: syllables that are not English words, so
+// a hit is Vietnamese and never a typo. Three of them in one draft and they are
+// all left alone (26/12/2026: `toi muon biet tai sao` came back as `too moon but tan say`).
+const VIET_BARE = new Set(
+  ('khong duoc nhung cua voi minh toi muon biet tai sao loi khi chay nhe nha vay nhieu truoc phai gio ' +
+    'chua xong kiem xoa viec nguoi cung nhu neu rat dau nhau thay thoi duong trong ngoai giup xem dieu ' +
+    'nhanh cham luon nua moi dung ko dc nhat tren duoi chinh thuc tiep').split(' '),
+)
+const VIET_BARE_MIN = 3
+
+// Words Harper and the model must not touch because they are Vietnamese: any
+// word with a letter only Vietnamese uses, and, once a draft holds enough of
+// them, the bare syllables above.
+export function vietnameseRanges(text: string): Range[] {
+  const words = [...text.matchAll(/\p{L}+/gu)]
+  const marked = words.filter((m) => new RegExp(VIETNAMESE.source).test(m[0]))
+  const bare = words.filter((m) => VIET_BARE.has(m[0].toLowerCase()))
+  const keep = bare.length >= VIET_BARE_MIN ? [...marked, ...bare] : marked
+  return keep.map((m) => ({ start: m.index, end: m.index + m[0].length }))
+}
 
 export function protectedRanges(text: string): Range[] {
   const out: Range[] = []
   for (const re of PROTECTED) {
     for (const m of text.matchAll(re)) out.push({ start: m.index, end: m.index + m[0].length })
   }
-  return out
+  return [...out, ...vietnameseRanges(text)]
 }
 
 export const overlaps = (a: Range, b: Range): boolean =>
@@ -147,7 +170,7 @@ export type Route = ApiRoute | 'claude'
 
 export const DEFAULT_MODEL: Record<Route, string> = {
   openrouter: 'qwen/qwen3-235b-a22b-2507',
-  openai: 'gpt-5-mini',
+  openai: 'gpt-5.4-mini',
   fireworks: 'accounts/fireworks/models/minimax-m3',
   amd: 'DeepSeek-V4-Flash',
   claude: 'haiku',
@@ -222,7 +245,7 @@ export function readPrefs(saved: unknown): Prefs {
 // The pane's pick lists. The first entry of each is the default.
 export const MODEL_CHOICES: Record<Route, string[]> = {
   openrouter: ['qwen/qwen3-235b-a22b-2507', 'openai/gpt-5-mini', 'google/gemini-2.5-flash-lite'],
-  openai: ['gpt-5-mini', 'gpt-5-nano'],
+  openai: ['gpt-5.4-mini', 'gpt-5.4-nano'],
   fireworks: ['accounts/fireworks/models/minimax-m3'],
   amd: ['DeepSeek-V4-Flash', 'MiniCPM5-2B'],
   claude: ['haiku', 'sonnet'],

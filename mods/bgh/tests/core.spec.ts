@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import {
+  vietnameseRanges,
   AMD_BASE_URL,
   MODEL_CHOICES,
   baseUrlOf,
@@ -161,6 +162,25 @@ describe('LLM edits', () => {
     const [s] = sentences('Ok. I has a bug.').slice(1)
     const got = placeEdits(s!, [{ from: 'has', to: 'have' }, { from: 'missing', to: 'x' }])
     expect(got).toEqual([{ start: 6, end: 9, to: 'have', source: 'llm', message: 'style' }])
+  })
+})
+
+describe('what Harper and the model leave alone', () => {
+  const words = (t: string) => protectedRanges(t).map((r) => t.slice(r.start, r.end))
+  test('an acronym is not a typo: PRD, APIs', () => {
+    expect(words('We need to write the PRD before the sprint starts.')).toContain('PRD')
+    expect(words('Check the APIs first, then ship it.')).toContain('APIs')
+  })
+  test('Vietnamese typed without marks is left alone once three bare syllables show', () => {
+    const t = 'Please check the file because toi muon biet tai sao it fails on the server.'
+    expect(vietnameseRanges(t).map((r) => t.slice(r.start, r.end))).toEqual(['toi', 'muon', 'biet', 'tai', 'sao'])
+  })
+  test('one or two bare syllables in English are still checked', () => {
+    expect(vietnameseRanges('The khi of the matter is that it is broken.')).toEqual([])
+  })
+  test('a Vietnamese word with its marks is left alone in an English draft', () => {
+    const t = 'Please check the deploy log on the staging server and the release notes too, nh\u1edb.'
+    expect(vietnameseRanges(t).map((r) => t.slice(r.start, r.end))).toEqual(['nh\u1edb'])
   })
 })
 
@@ -361,6 +381,7 @@ describe('model lists', () => {
     expect(liveModel('openrouter', 'mistral/old-one', list)).toEqual({ model: 'qwen/qwen3-235b-a22b-2507', gone: true })
     expect(liveModel('openrouter', 'mistral/old-one', undefined)).toEqual({ model: 'mistral/old-one', gone: false })
     expect(liveModel('openai', 'gpt-5-mini', [{ id: 'gpt-9' }])).toEqual({ model: 'gpt-5-mini', gone: true })
+    expect(liveModel('openai', 'gpt-5-mini', [{ id: 'gpt-5.4-mini' }])).toEqual({ model: 'gpt-5.4-mini', gone: true })
   })
   test('a newer sibling is the same family and kind, no dearer, never a :variant', () => {
     const list = parseModelList(openrouter)
