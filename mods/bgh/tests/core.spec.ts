@@ -51,6 +51,7 @@ import {
   sourcesOf,
   addTally,
   liveModel,
+  successorOf,
   newerSibling,
   parseModelList,
   readTally,
@@ -383,6 +384,24 @@ describe('model lists', () => {
     expect(liveModel('openai', 'gpt-5-mini', [{ id: 'gpt-9' }])).toEqual({ model: 'gpt-5-mini', gone: true })
     expect(liveModel('openai', 'gpt-5-mini', [{ id: 'gpt-5.4-mini' }])).toEqual({ model: 'gpt-5.4-mini', gone: true })
   })
+
+  test('a gone model is replaced by the newest of its vendor, family and kind', () => {
+    const oai = [
+      { id: 'gpt-4.1-mini', created: 1744318173 },
+      { id: 'gpt-5.4-mini', created: 1773451123 },
+      { id: 'gpt-5.4-mini-2026-03-17', created: 1773451076 },
+      { id: 'gpt-5.4-nano', created: 1773451200 },
+      { id: 'gpt-realtime-2.1-mini', created: 1790000000 },
+      { id: 'gpt-4o-mini-transcribe', created: 1795000000 },
+    ]
+    expect(successorOf('gpt-5-mini', oai)).toBe('gpt-5.4-mini')
+    expect(successorOf('gpt-5-nano', oai)).toBe('gpt-5.4-nano')
+    expect(liveModel('openai', 'gpt-5-mini', oai)).toEqual({ model: 'gpt-5.4-mini', gone: true, successor: true })
+    const or = [{ id: 'qwen/qwen3.5-235b-a22b', created: 9 }, { id: 'qwen/qwen3-coder', created: 10 }, { id: 'other/qwen9', created: 11 }]
+    expect(successorOf('qwen/qwen3-235b-a22b-2507', or)).toBe('qwen/qwen3.5-235b-a22b')
+    expect(successorOf('gpt-5-mini', [{ id: 'gpt-5.4-mini' }])).toBeUndefined()
+    expect(successorOf('qwen/qwen3-235b-a22b-2507', [{ id: 'qwen/qwen4-35b-a3b', created: 12 }])).toBeUndefined()
+  })
   test('a newer sibling is the same family and kind, no dearer, never a :variant', () => {
     const list = parseModelList(openrouter)
     expect(newerSibling('qwen/qwen3-235b-a22b-2507', list)).toBe('qwen/qwen3-next-80b-a3b')
@@ -497,10 +516,10 @@ describe('setup key k', () => {
 })
 
 describe('AMD Token Lab route', () => {
-  test('AMD_API_KEY adds amd after Fireworks, before Haiku, on DeepSeek-V4-Flash', () => {
+  test('AMD_API_KEY adds amd after Fireworks, before Haiku, on DeepSeek-V4.1-Flash', () => {
     const hops = chain({ AMD_API_KEY: 'a', OPENAI_API_KEY: 'o' })
     expect(hops.map((h) => h.route)).toEqual(['openai', 'amd', 'claude'])
-    expect(hops[1]).toEqual({ route: 'amd', model: 'DeepSeek-V4-Flash', apiKey: 'a', baseUrl: AMD_BASE_URL })
+    expect(hops[1]).toEqual({ route: 'amd', model: 'DeepSeek-V4.1-Flash', apiKey: 'a', baseUrl: AMD_BASE_URL })
   })
   test('the base URL: blank means Token Lab, set wins, a trailing slash is trimmed', () => {
     expect(baseUrlOf('amd', {})).toBe('https://api.tokenlab.amd.com/v1')
@@ -513,7 +532,7 @@ describe('AMD Token Lab route', () => {
     const req = chatRequest(hop as Parameters<typeof chatRequest>[0], 'u')
     expect(req.url).toBe('https://x.example/v2/chat/completions')
     expect(req.headers.Authorization).toBe('Bearer a')
-    expect(JSON.parse(req.body).model).toBe('DeepSeek-V4-Flash')
+    expect(JSON.parse(req.body).model).toBe('DeepSeek-V4.1-Flash')
     expect(modelsUrl('amd', {})).toBe('https://api.tokenlab.amd.com/v1/models')
     expect(chatRequest({ route: 'amd', model: 'm', apiKey: 'k' }, 'u').url).toBe('https://api.tokenlab.amd.com/v1/chat/completions')
   })
@@ -522,7 +541,7 @@ describe('AMD Token Lab route', () => {
     expect(JSON.parse(chatRequest({ route: 'fireworks', model: 'm', apiKey: 'k' }, 'u').body).reasoning_effort).toBeUndefined()
   })
   test('both models are on the pick list, DeepSeek first', () => {
-    expect(MODEL_CHOICES.amd).toEqual(['DeepSeek-V4-Flash', 'MiniCPM5-2B'])
+    expect(MODEL_CHOICES.amd).toEqual(['DeepSeek-V4.1-Flash', 'Qwen4-35B-A3B'])
   })
   test('the template carries both AMD names, blank', () => {
     expect(ENV_TEMPLATE).toMatch(/^AMD_API_KEY=$/m)

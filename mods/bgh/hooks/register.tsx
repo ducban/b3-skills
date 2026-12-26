@@ -82,7 +82,7 @@ import {
   type Usage,
 } from './core'
 
-const RELEASE = '0.11.5'
+const RELEASE = '0.12.0'
 const HARPER_DELAY_MS = 300
 const HOP_TIMEOUT_MS = 6000
 // Model lists, Langfuse scores and traces: none should hold a command or a tab open for long.
@@ -398,6 +398,8 @@ export const register: Register = (on) => {
   let listedAt = 0
   // Models asked for that the provider no longer lists, as 'route model → stand-in'.
   let goneNotes: string[] = []
+  // A saved pick moved to its successor by applyEnv, not yet written to the store.
+  let picksMoved = false
   let tally: Tally = {}
   // The tally as last read from or written to the store; what this session added is the difference.
   let tallyBase: Tally = {}
@@ -417,6 +419,11 @@ export const register: Register = (on) => {
     hops = chain(env, prefs).map((h) => {
       if (h.route === 'claude') return h
       const live = liveModel(h.route, h.model, listed[h.route])
+      // A saved pick whose model is gone moves to the successor for good.
+      if (live.successor && prefs.models[h.route] === h.model) {
+        prefs = { ...prefs, models: { ...prefs.models, [h.route]: live.model } }
+        picksMoved = true
+      }
       // No listed pick to stand in: say so, rather than 'x → x'.
       if (live.gone) goneNotes.push(live.model === h.model ? `${h.route} ${modelName(h.model)} (no listed pick; press m in /bgh)` : `${h.route} ${modelName(h.model)} \u{2192} ${modelName(live.model)}`)
       return { ...h, model: live.model }
@@ -573,9 +580,10 @@ export const register: Register = (on) => {
     tallyBase = tally
     lastEnvFile = fileText
     applyEnv(fileText)
+    if (picksMoved) { picksMoved = false; await $.store.set(PREFS_KEY, prefs).catch(() => undefined) }
     // A model a provider dropped: the hop runs a listed pick instead, said once here.
     const sayGone = () => {
-      if (goneNotes.length) $.ui.toast(`Grammar: no longer listed, standing in: ${goneNotes.join(', ')}`)
+      if (goneNotes.length) $.ui.toast(`Grammar: model no longer listed: ${goneNotes.join(', ')}`)
     }
     sayGone()
     // The lists are fetched off the start path, and only when the stored ones are old.
@@ -583,6 +591,7 @@ export const register: Register = (on) => {
       $.clock.after(1500, async () => {
         const before = goneNotes.join()
         applyModels(await fetchModels($, env))
+        if (picksMoved) { picksMoved = false; await $.store.set(PREFS_KEY, prefs).catch(() => undefined) }
         await $.store.set(MODELS_KEY, { at: listedAt, lists: listed })
         if (goneNotes.join() !== before) sayGone()
         await update($, revAtom, (n) => n + 1)
@@ -801,6 +810,7 @@ export const register: Register = (on) => {
         void fetchModels($, env)
           .then(async (got) => {
             applyModels(got)
+            if (picksMoved) { picksMoved = false; await $.store.set(PREFS_KEY, prefs).catch(() => undefined) }
             await $.store.set(MODELS_KEY, { at: listedAt, lists: listed })
             await redraw()
           })

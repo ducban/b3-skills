@@ -172,7 +172,7 @@ export const DEFAULT_MODEL: Record<Route, string> = {
   openrouter: 'qwen/qwen3-235b-a22b-2507',
   openai: 'gpt-5.4-mini',
   fireworks: 'accounts/fireworks/models/minimax-m3',
-  amd: 'DeepSeek-V4-Flash',
+  amd: 'DeepSeek-V4.1-Flash',
   claude: 'haiku',
 }
 
@@ -247,7 +247,7 @@ export const MODEL_CHOICES: Record<Route, string[]> = {
   openrouter: ['qwen/qwen3-235b-a22b-2507', 'openai/gpt-5-mini', 'google/gemini-2.5-flash-lite'],
   openai: ['gpt-5.4-mini', 'gpt-5.4-nano'],
   fireworks: ['accounts/fireworks/models/minimax-m3'],
-  amd: ['DeepSeek-V4-Flash', 'MiniCPM5-2B'],
+  amd: ['DeepSeek-V4.1-Flash', 'Qwen4-35B-A3B'],
   claude: ['haiku', 'sonnet'],
 }
 export const LLM_DELAYS = [800, 1500, 3000]
@@ -317,16 +317,23 @@ export function parseModelList(text: string): ListedModel[] | undefined {
   }
 }
 
-// The model a hop runs: the one asked for while the provider lists it, else the first pick-list
-// entry it does list. No list, or none of the picks listed, keeps the one asked for.
-export function liveModel(route: ApiRoute, model: string, listed: ListedModel[] | undefined): { model: string; gone: boolean } {
+// The model a hop runs: the one asked for while the provider lists it, else its successor (see
+// successorOf), else the first pick-list entry it does list. No list, or nothing to stand in, keeps
+// the one asked for. `successor` says the stand-in is a successor, so a saved pick can move to it.
+export function liveModel(
+  route: ApiRoute,
+  model: string,
+  listed: ListedModel[] | undefined,
+): { model: string; gone: boolean; successor?: boolean } {
   if (!listed?.length || listed.some((m) => m.id === model)) return { model, gone: false }
+  const heir = successorOf(model, listed)
+  if (heir) return { model: heir, gone: true, successor: true }
   const next = MODEL_CHOICES[route].find((c) => listed.some((m) => m.id === c))
   return { model: next ?? model, gone: true }
 }
 
 // Words that make a model a different kind of thing; a sibling has the same set.
-const VARIANT_WORDS = new Set(['mini', 'nano', 'lite', 'flash', 'pro', 'small', 'large', 'turbo', 'coder', 'vl', 'thinking', 'instruct', 'image', 'audio', 'preview', 'free', 'codex', 'chat', 'search', 'realtime', 'oss', 'deep', 'research', 'guard', 'embed', 'tts'])
+const VARIANT_WORDS = new Set(['mini', 'nano', 'lite', 'flash', 'pro', 'small', 'large', 'turbo', 'coder', 'vl', 'thinking', 'instruct', 'image', 'audio', 'preview', 'free', 'codex', 'chat', 'search', 'realtime', 'oss', 'deep', 'research', 'guard', 'embed', 'tts', 'transcribe', 'diarize', 'translate', 'moderation', 'embedding', 'whisper', 'live', 'healthcare'])
 const variantsOf = (name: string): string => name.split('-').filter((w) => VARIANT_WORDS.has(w)).sort().join('-')
 
 // A newer OpenRouter model of the same vendor, family and kind that costs the same or less.
@@ -342,6 +349,32 @@ export function newerSibling(model: string, listed: ListedModel[] | undefined): 
     const [v, n = ''] = m.id.split('/')
     if (m.id === model || m.id.includes(':') || v !== vendor || n.split('-')[0] !== family || variantsOf(n) !== kind) continue
     if (!m.created || m.created <= cur.created || m.price === undefined || m.price > cur.price) continue
+    if (!best || m.created > (best.created ?? 0)) best = m
+  }
+  return best?.id
+}
+
+// The newest listed model that replaces a gone one: same vendor, same family (the letters the
+// name opens with: 'gpt-5-mini' is 'gpt', 'qwen3-235b' is 'qwen') and the same kind words, so a
+// gone mini becomes the newest mini, never a nano or a realtime model. Dated snapshots
+// ('…-2026-03-17') and ':' variants are skipped; a model with no `created` can't be ranked. A name
+// with a size ('235b') only passes to one within half to twice that size.
+export function successorOf(model: string, listed: ListedModel[] | undefined): string | undefined {
+  if (!listed) return undefined
+  const split = (id: string) => (id.includes('/') ? [id.slice(0, id.lastIndexOf('/')), id.slice(id.lastIndexOf('/') + 1)] : ['', id])
+  const familyOf = (name: string) => /^[a-z]+/i.exec(name)?.[0]?.toLowerCase() ?? ''
+  const [vendor, name = ''] = split(model)
+  const family = familyOf(name)
+  const kind = variantsOf(name)
+  const sizeOf = (n: string) => Number(/(?:^|-)(\d+(?:\.\d+)?)b(?:-|$)/i.exec(n)?.[1] ?? NaN)
+  const size = sizeOf(name)
+  if (!family) return undefined
+  let best: ListedModel | undefined
+  for (const m of listed) {
+    const [v, n = ''] = split(m.id)
+    if (m.id === model || m.id.includes(':') || /-\d{4}-\d{2}-\d{2}$/.test(n)) continue
+    if (v !== vendor || familyOf(n) !== family || variantsOf(n) !== kind || !m.created) continue
+    if (Number.isFinite(size) && !(sizeOf(n) >= size / 2 && sizeOf(n) <= size * 2)) continue
     if (!best || m.created > (best.created ?? 0)) best = m
   }
   return best?.id

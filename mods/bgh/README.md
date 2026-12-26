@@ -115,7 +115,7 @@ Choices are saved in the mod's own store and carry over to the next session; eac
 
 The pick lists are written into the mod, and providers retire models. So at session start, at most every 12 hours, the mod fetches each provider's model list: OpenRouter's always (it needs no key), OpenAI's, Fireworks' and AMD's when their key is set. `/bgh test` fetches them again.
 
-- A model the provider no longer lists is marked `(gone)` in the `m` row and skipped when you cycle. The route runs the first listed pick instead, and a toast names the swap once. Your choice stays saved, so it comes back if the model does.
+- A model the provider no longer lists is marked `(gone)` in the `m` row and skipped when you cycle. The route runs its successor instead: the newest listed model of the same vendor, family and kind, and within half to twice its size when the name gives one (`235b`), so a gone `gpt-5-mini` becomes `gpt-5.4-mini`, never a nano or a realtime model. A pick you saved moves to the successor for good. With no successor the route runs the first listed pick and your choice stays saved, so it comes back if the model does. A toast names the swap once, and `/bgh debug` keeps it.
 - On OpenRouter, a newer model of the same vendor, family and kind that costs the same or less shows as `newer: …`. It's a hint. Nothing switches by itself.
 - Every fix you take with alt+a counts as accepted, and every draft sent with fixes still showing counts as passed up. The tally is kept per model, on this machine, and reads like `qwen3-235b-a22b-2507 72% (40) · haiku 55% (31)` in `/bgh debug`. It's the number to pick a model by. Langfuse traces carry the model as a tag too, so the `accepted` score splits the same way there.
 
@@ -130,7 +130,7 @@ API keys never go in the pane. Put them in the environment or in the keys file f
 | Variable | Does |
 |---|---|
 | `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, `FIREWORKS_API_KEY`, `AMD_API_KEY` | Each key adds its route to the chain, in that order |
-| `AMD_BASE_URL` | AMD Token Lab's OpenAI-compatible endpoint; blank means `https://api.tokenlab.amd.com/v1`. Models: `DeepSeek-V4-Flash` (default), `MiniCPM5-2B` |
+| `AMD_BASE_URL` | AMD Token Lab's OpenAI-compatible endpoint; blank means `https://api.tokenlab.amd.com/v1`. Models: `DeepSeek-V4.1-Flash` (default), `Qwen4-35B-A3B` |
 | `B3_GRAMMAR_PROVIDER` | Route to put first when the pane says `auto` |
 | `B3_GRAMMAR_MODEL` | Model of the first route when the pane hasn't picked one |
 | `B3_GRAMMAR_LLM=off` | Harper only, whatever the pane says |
